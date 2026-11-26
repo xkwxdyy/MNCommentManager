@@ -1,5 +1,7 @@
 # 项目记忆索引
 
+- 2026-11-27｜v0.1.47 已正式发布，GitHub、123 网盘及两站更新源均通过核验。手写及移动端顶栏继续待验。 [发布记录](../Resources/releases/v0.1.47.md)。
+
 - 2026-11-26｜用户确认上一版 iPad 快速评论功能正常。本地测试包将提交改为与手写同组的线框图标，空草稿淡显。[测试包与验证](../artifacts/quick-comment-toolbar-20261126/verification.json)。
 
 - 2026-11-26｜iPad 经典界面手写入口改为打开目标卡片编辑器，再选「新建空白手写」。Markdown 与手写移至顶部，短横条移动面板。Mac 已核对经典编辑器与目标卡，iPad 落笔和键盘触控待验。[测试包与核验](../artifacts/quick-comment-ipad-classic-20261126/verification.json)。
