@@ -1,5 +1,9 @@
 # 项目记忆索引
 
+- 2026-11-26｜v0.1.45 已发布。GitHub 与 123 网盘安装包摘要一致，主站与兼容站更新源、双语日志及源码和生产包的回退均已核验。见[发布记录](../Resources/releases/v0.1.45.md)。
+
+- 2026-11-25｜移动端添加评论的发送按钮已固定在标题栏。标题区可以拖动面板，短横条用于调整高度。源码、包内回归和 Mac 测试安装通过，iPhone、iPad 真机待验收。见[缺陷进展](https://github.com/xkwxdyy/MNCommentManager/issues/97#issuecomment-7165082741)及事实、待办记录。
+
 - 2026-11-18｜v0.1.44 正式 GitHub Release 与完整附件校验通过。云盘及配套更新源已完成核验。[发布记录](../Resources/releases/v0.1.44.md)。
 
 - 2026-11-17｜本地与 GitHub 远端均已仅保留 `main`，同步至 `1e112a3`。整理 PR [#119](https://github.com/xkwxdyy/MNCommentManager/pull/119) 通过必需 checks 后合并，其余远端分支已删除，对应依赖 PR 已关闭；标签、原工作区修改及并行富文本编辑保留。恢复材料：`/Users/xiakangwei/Nutstore/MarginNote/MarginNote Develop/MarginNote Addon/Projects/mncommentmanager/Archive/GitBranches/main-only-20261117-151628`。详见事实与决策点。

@@ -79,7 +79,7 @@
 ## 测试版安装与重启
 
 - 用户于 2026-10-12 明确授权：本项目每次更新并验证测试安装包后，直接安装到本机 MarginNote 插件目录，再重启 MarginNote，无需重复确认。
-- 参考工作区根下 `MarginNote Addon/Tooling/internal/bin/batch_build_addons.sh` 的安装流程，使用已验证的 `.mnaddon` 包和包内 `addonid` 定位目标，不复制可能包含旧网页产物的源码目录。
+- 参考工作区根下 `MarginNote Addon/Tooling/internal/workflows/build.zsh` 的安装流程，使用已验证的 `.mnaddon` 包和包内 `addonid` 定位目标，不复制可能包含旧网页产物的源码目录。
 - 安装前备份现有插件文件，正常退出应用后替换对应插件目录；安装后核对文件与包内资源一致，再启动 MarginNote。正常退出失败时保留现有安装，不因该约定自动强制结束应用。
 - 本授权仅涵盖当前项目的本机测试安装与重启，不包含正式发布、推送、上传或其他插件的更新。
 
