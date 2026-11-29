@@ -1,8 +1,19 @@
 {
   "id": "mncommentmanager",
   "title": "MN Comment Manager",
-  "updatedAt": "2026-11-26T16:51:01.474633+00:00",
+  "updatedAt": "2026-11-29T12:13:01+00:00",
   "entries": [
+    {
+      "version": "0.1.48",
+      "channel": "stable",
+      "date": "2026-11-29",
+      "items": [
+        {
+          "zh": "修复长卡片标题挤出顶栏按钮的问题。窄面板会在需要时换行，设置和关闭按钮仍可使用。",
+          "en": "Fixed long card titles pushing top bar buttons off-screen. The toolbar wraps in narrow panels, keeping Settings and Close accessible."
+        }
+      ]
+    },
     {
       "version": "0.1.47",
       "channel": "stable",
