@@ -1,5 +1,7 @@
 # 项目记忆索引
 
+- 2026-11-27｜修复长卡片标题在面板缩窄时挤出顶栏按钮的问题。包内浏览器验证通过。Mac 实机缩到 520 点时，设置与关闭均可点击，原学习集和面板尺寸已恢复。见[实机验收](https://github.com/xkwxdyy/MNCommentManager/issues/131#issuecomment-7211650586)及事实记录。
+
 - 2026-11-27｜v0.1.47 已正式发布，GitHub、123 网盘及两站更新源均通过核验。手写及移动端顶栏继续待验。 [发布记录](../Resources/releases/v0.1.47.md)。
 
 - 2026-11-26｜用户确认上一版 iPad 快速评论功能正常。本地测试包将提交改为与手写同组的线框图标，空草稿淡显。[测试包与验证](../artifacts/quick-comment-toolbar-20261126/verification.json)。
