@@ -1075,7 +1075,7 @@
   .comment-manager .topbar-title {
     position: static;
     order: 1;
-    flex: 1 1 0;
+    flex: 1 1 2em;
     display: flex;
     align-items: center;
     width: auto;
@@ -1102,9 +1102,11 @@
   .comment-manager .topbar-utility-actions {
     order: 2;
     flex: 0 0 auto;
+    flex-wrap: wrap;
     justify-content: flex-end;
-    width: auto;
-    height: 44px;
+    max-width: 100%;
+    min-height: 44px;
+    margin-left: auto;
     gap: 0;
   }
   .comment-manager .topbar-utility-actions button,
@@ -1246,14 +1248,10 @@
   .comment-manager .selection-actions-panel { bottom: 48px; max-height: calc(100vh - 56px); max-height: calc(100dvh - 56px); }
 }
 @media (max-width: 760px) and (max-height: 480px) {
-  .comment-manager .topbar { min-height: 38px; padding: 0 8px; flex-wrap: nowrap; }
-  /* Keep the card title visible: it is the only cue after switching cards in a short window. */
-  .comment-manager .topbar-title { flex: 1 1 0; min-width: 64px; height: 38px; padding-left: 2px; }
-  .comment-manager .topbar-actions { order: 2; display: flex; flex: 0 1 auto; flex-direction: row; align-items: center; justify-content: flex-end; gap: 6px; width: auto; min-width: 0; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
-  .comment-manager .topbar-actions::-webkit-scrollbar { display: none; }
-  .comment-manager .topbar-selection-actions { order: 1; display: flex; flex: 0 0 auto; width: auto; gap: 0; }
-  .comment-manager .topbar-selection-actions button { flex: 0 0 auto; width: auto; min-width: 50px; min-height: 36px; }
-  .comment-manager .topbar-utility-actions { order: 2; margin-left: auto; flex: 0 0 auto; width: auto; height: 38px; }
+  .comment-manager .topbar { min-height: 38px; }
+  .comment-manager .topbar-title { height: 38px; }
+  .comment-manager .topbar-selection-actions button { min-height: 36px; }
+  .comment-manager .topbar-utility-actions { min-height: 38px; }
   .comment-manager .topbar-utility-actions button,
   .comment-manager .topbar-utility-actions .help-videos > summary { min-height: 38px; height: 38px; }
   .comment-manager .statusbar:not([data-has-alert="true"]) { display: none; }
@@ -1273,7 +1271,6 @@
   .comment-manager .right-pane .selection-actions-toggle::before { inset: 4px; }
 }
 @media (pointer: coarse) {
-  .comment-manager .topbar-utility-actions { height: auto; }
   .comment-manager .topbar-actions button,
   .comment-manager .topbar-utility-actions .help-videos > summary,
   .comment-manager .quick-nav-item,
