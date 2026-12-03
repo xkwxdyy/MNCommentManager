@@ -15,6 +15,7 @@ images/
 patches/
 reviews/
 .ci-output/
+.tmp/
 
 # Local release and native-device evidence
 /Archive/

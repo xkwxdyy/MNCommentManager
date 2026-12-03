@@ -42,7 +42,8 @@
     "version:major": "node scripts/bump-version.js major",
     "test:follow-buttons": "node scripts/test-follow-button-interactions.js",
     "test:cascading-menu": "node scripts/test-cascading-menu.js",
-    "test:format-brush": "node scripts/test-rich-format.js && node scripts/test-format-brush.js && node scripts/test-rich-comment-lifecycle.js && vitest run web/src/App.format-brush.test.jsx web/src/App.rich-comment.test.jsx"
+    "test:format-brush": "node scripts/test-rich-format.js && node scripts/test-format-brush.js && node scripts/test-rich-comment-lifecycle.js && vitest run web/src/App.format-brush.test.jsx web/src/App.rich-comment.test.jsx",
+    "check:docs-hygiene": "node scripts/check-docs-hygiene.js"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^6.0.1",

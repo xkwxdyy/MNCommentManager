@@ -1,7 +1,8 @@
-# Resources contains historical acceptance material, not runtime assets.
-/Resources/
-/.tmp/
-/.ci-output/
-/dist/
-/src/web-dist/
-/web/src/generated/
+# 日常代码与规范检索降噪（不影响 Git 追踪）
+# 显式传入路径仍可直接读取历史归档、原型或发布证据
+docs/archive/
+Resources/
+reviews/
+artifacts/
+Archive/
+.tmp/

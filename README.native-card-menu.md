@@ -80,4 +80,4 @@
 
 新模板验收应覆盖：导入及插件许可、部分与全部接入、移除入口、停用恢复、场景切换、单击双击长按互斥、输入取消及重开、应用正常退出及重启。重启后应保留模板和入口设置；未提交草稿按上述窗口会话规则处理。
 
-Mac 的实际测试记录见[新模板生命周期验收](Resources/native-card-menu/adaptive-entry-test/fresh-lifecycle-20261022/validation.md)。其他设备及辅助功能的待验收状态不能由源码或压缩包回放代替。
+Mac 早期实际测试记录曾存放在本机 `Resources/native-card-menu/adaptive-entry-test/fresh-lifecycle-20261022/validation.md`（本地验收留档，不随仓分发）。其他设备及辅助功能的待验收状态不能由源码或压缩包回放代替。

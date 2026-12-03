@@ -9,6 +9,25 @@
 - 本目录是 MarginNote 插件开发项目。除 `web/` 目录外，运行环境与前端 / Node 不同，不要按浏览器假设做实现。
 - 保持谨慎：把每次输出当作“尝试”，先验证再扩展；优先小步改动、可回滚。
 
+## 开发约定（oil-dev）
+
+- 快测：`node scripts/test-{target}.js`、`npm run check:docs-hygiene`
+- 重测：`node ci/run-checks.mjs ci/commands.json`
+- 门禁：`npm run build`、`npm run check:docs-hygiene`、`node ci/run-checks.mjs ci/commands.json`
+- 高风险：`src/MNCommentManagerAddon.js`、`src/WebBridgeCommands.js`、`src/Comment*.js`、`scripts/build-release.js`、`ci/`
+- 禁改：`src/web-dist/`、`docs/archive/`
+- 文件上限：`800`
+
+## 文档生命周期与路由表
+
+- **根目录白名单**：仅保留 `AGENTS.md`、`CLAUDE.md`、`README.md`、`README.native-card-menu.md`、`README.workflow-parameters.md`、`DESIGN.md`、`CHANGELOG.md`。禁止向根目录散落审查/开发草稿，或新建 `dev-notes/`、`plans/`、`docs/reviews/`、`docs/plans/`。
+- **过程文档去向**：进行中的临时草稿与日志放 `.tmp/`（不入 Git，结案即清）；已完结特性调研与审查文档统一迁入 `docs/archive/`（已由 `.ignore` 屏蔽日常检索），不作为现行规范依据。
+- **现行权威入口**：
+  - 界面与组件设计：[DESIGN.md](DESIGN.md)
+  - 批量评论操作规范：[docs/batch-comment-actions.md](docs/batch-comment-actions.md)
+  - 发布记录：[docs/releases/](docs/releases/)
+  - 卡片菜单与工作流说明：[README.native-card-menu.md](README.native-card-menu.md) / [README.workflow-parameters.md](README.workflow-parameters.md)
+
 ## 文档查阅与证据
 
 - 仅在本次改动涉及不确定的 MarginNote 原生 API 或 JavaScriptCore 行为时查阅对应文档；纯文案、CSS、普通 WebView 逻辑和规则文本维护不触发原生文档加载。
