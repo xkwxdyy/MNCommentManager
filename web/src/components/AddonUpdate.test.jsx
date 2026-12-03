@@ -54,9 +54,13 @@ it('guards repeated install clicks while the Native operation is pending', async
   await act(async () => finish({ ...state, phase: 'installed', installedVersion: '0.1.30' }));
   expect(host.textContent).toContain('重启后生效');
 });
-it('reports initial connection failure', async () => {
+it('recovers initial connection failure by reading state again', async () => {
   await act(async () => root.unmount()); MNBridge.send.mockRejectedValueOnce(new Error('连接失败')); await mount();
   expect(host.querySelector('[role="alert"]').textContent).toContain('连接失败');
+  await click(button('重新读取更新状态'));
+  expect(host.querySelector('[role="alert"]')).toBeNull();
+  expect(button('检查更新').disabled).toBe(false);
+  expect(MNBridge.send.mock.calls.map(([command]) => command)).toEqual(Array(3).fill('getAddonUpdateState'));
 });
 it('ignores a check receipt after settings are closed', async () => {
   let finish;
@@ -73,8 +77,14 @@ it('reconciles a Native installation that was already running when settings reop
     state = { ...state, phase: 'installing' };
     await act(async () => root.unmount()); await mount();
     expect(button('检查更新').disabled).toBe(true);
+    MNBridge.send.mockRejectedValueOnce(new Error('临时断开'));
+    await act(async () => vi.advanceTimersByTimeAsync(1000));
+    expect(host.querySelector('[role="alert"]').textContent).toContain('临时断开');
     state = { ...state, phase: 'installed', installedVersion: '0.1.30' };
     await act(async () => vi.advanceTimersByTimeAsync(1000));
     expect(host.textContent).toContain('重启后生效');
+    expect(host.querySelector('[role="alert"]')).toBeNull();
+    await act(async () => vi.advanceTimersByTimeAsync(5000));
+    expect(MNBridge.send.mock.calls.map(([command]) => command)).toEqual(Array(4).fill('getAddonUpdateState'));
   } finally { vi.useRealTimers(); }
 });

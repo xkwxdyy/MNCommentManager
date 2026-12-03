@@ -159,14 +159,29 @@ var __MN_UPDATER_MNCommentManagerAddon = (function () {
   function validateDirectory(path, version) {
     const meta = readJSON(path + "/mnaddon.json");
     if (meta.addonid !== ADDON_ID || meta.version !== version) throw new Error("安装包的插件标识或版本与更新清单不符");
-    for (const name of ["main.js", "MNCommentManagerAddon.js", "web-dist/index.html", "web-dist/assets/app.js", "web-dist/assets/app.css"]) {
+    function readRequired(name) {
       const data = NSData.dataWithContentsOfFile(path + "/" + name);
       if (!data || Number(data.length()) <= 0) throw new Error("安装包缺少必要资源：" + name);
+      return data;
     }
+    const entry = String(NSString.stringWithContentsOfData(readRequired("main.js")));
+    const resources = new Set(["web-dist/index.html", "web-dist/assets/app.js", "web-dist/assets/app.css"]);
+    // The addon entry imports top-level modules through literal JSB.require calls, including in minified packages.
+    const imports = /\bJSB\.require\s*\(\s*["']([A-Za-z0-9_-]+)["']\s*\)/g;
+    let match;
+    while ((match = imports.exec(entry)) !== null) resources.add(match[1] + ".js");
+    if (!resources.has("MNCommentManagerAddon.js")) throw new Error("安装包入口缺少插件主模块声明");
+    if (resources.has("QuickCommentController.js")) {
+      for (const name of ["web-dist/quick-comment.html", "web-dist/quick-assets/quick-comment.js", "web-dist/quick-assets/quick-comment.css"]) resources.add(name);
+    }
+    if (meta.panel === "web-dist/handwriting/index.html") {
+      resources.add(meta.panel);
+      resources.add("web-dist/handwriting/open.js");
+    }
+    resources.forEach(readRequired);
   }
 
   function installDirectory(stage, version, work) {
-    validateDirectory(stage, version);
     const app = Application.sharedInstance();
     const backupRoot = String(app.documentPath).replace(/\/+$/, "") + "/" + ADDON_ID + "/update-backups";
     ensureFolder(backupRoot);
