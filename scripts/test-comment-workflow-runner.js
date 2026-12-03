@@ -240,6 +240,31 @@ workflows.set(workflow.id, workflow);
   cleanupResult = await runner.run(cleanupAddon, cleanupWorkflow, { mode: "single", token: "single-cleanup", noteId: "A" });
   assert.strictEqual(cleanupResult.cancelled, true);
   assert.strictEqual(cleanupCalls.length, 1);
+  delete context.MNUtil.confirm;
+  const undoBefore = undoCalls.length;
+  await assert.rejects(() => runner.run(cleanupAddon, cleanupWorkflow, { mode: "single" }), /确认/);
+  assert.strictEqual(cleanupCalls.length, 1);
+  assert.strictEqual(undoCalls.length, undoBefore);
+  context.MNUtil.confirm = async () => true;
+  context.__MN_COMMENT_MUTATIONS__.convertNotesToNoExcerptForNotes = (targets, options) => {
+    assert.strictEqual(targets.length, 1);
+    assert.strictEqual(options?.allowSingle, true);
+    return { changed: 1, failed: 0 };
+  };
+  const converted = await runner.run(cleanupAddon, {
+    name: "单卡转换", scope: "both", steps: [{ actionId: "convertSelectedCardsToNoExcerpt" }],
+  }, { mode: "single" });
+  assert.strictEqual(converted.completed, true, converted.failedStep?.error);
+  const pendingBatch = { batchCommentContext: { token: "stable", notes: [notes.A, notes.B] } };
+  context.MNUtil.confirm = async () => {
+    // A concurrent conversion replaces cards in the existing token's selection.
+    pendingBatch.batchCommentContext.notes = [notes.A2, notes.B2];
+    return true;
+  };
+  const outdated = await runner.run(pendingBatch, cleanupWorkflow, { token: "stable" });
+  assert.strictEqual(outdated.completed, false);
+  assert.match(outdated.failedStep.error, /上下文已关闭或发生变化/);
+  assert.strictEqual(cleanupCalls.length, 1);
   await assert.rejects(() => runner.run(cleanupAddon, {
     name: '只有筛选', scope: 'both', steps: [{ kind: 'select', selector: {} }],
   }, { mode: 'single', token: 'single-cleanup', noteId: 'A' }), /没有执行动作/);

@@ -143,6 +143,7 @@ function setup() {
   api = context.__MN_RICH_COMMENTS_MNCommentManagerAddon__;
   return {
     api,
+    context,
     a,
     b,
     copy: () => clone(b.comments),
@@ -461,8 +462,56 @@ console.log('Default-valued metadata and continuous undo remain valid after nati
   foldApi.undo({ noteId: 'FOLD-CARD', token: savedFolded.undoToken });
   assert.equal(card.comments[0].text, '已折叠富文本');
   assert.equal(card.comments[0].mnCommentDisplay.collapsed, true, 'folded state preserved after undo');
+
+  const beforeMismatch = card.comments.map(c => c.text);
+  const originalState = card.commentState;
+  card.commentState = function () {
+    const state = originalState.call(this);
+    // Only the edited row disappears from the host projection after rebuilding.
+    if (this.comments[0].text === '投影不完整') state.comments = [];
+    return state;
+  };
+  const mismatch = foldApi.draft({ noteId: card.noteId, index: 0 });
+  assert.throws(() => foldApi.save({ noteId: card.noteId, token: mismatch.token, text: '投影不完整', style: red }), /折叠状态/);
+  assert.deepEqual(card.comments.map(c => c.text), beforeMismatch);
+  assert.equal(card.comments[0].mnCommentDisplay.collapsed, true);
 }
 console.log('Style persistence, unified modes, and fold-capable host compatibility passed');
+
+{
+  const t = setup(), original = t.b.comments;
+  const updated = original.map((c, index) => index === 1 ? { ...c, text: '另一编辑器的新正文' } : c);
+  let reads = 0;
+  Object.defineProperty(t.b, 'comments', { get() { return reads++ ? updated : original; } });
+  const draft = t.api.draft({ noteId: 'C', index: 1 });
+  assert.equal(draft.text, '普通文字');
+  assert.throws(() => t.api.save({ noteId: 'C', token: draft.token, mode: 'text', text: '根据旧正文编辑' }), /评论内容或顺序已变化/);
+  assert.equal(updated[1].text, '另一编辑器的新正文');
+  assert.equal(t.groups, 0);
+}
+{
+  const t = setup();
+  const draft = t.api.draft({ noteId: 'C', index: 1 });
+  const edit = t.api.save({ noteId: 'C', token: draft.token, mode: 'text', text: '编辑后的正文' });
+  let first = true;
+  t.context.Database.sharedInstance = () => ({ savedb() {
+    if (first) { first = false; t.b.comments[1].text = '异常回读'; }
+  } });
+  assert.throws(() => t.api.undo({ noteId: 'C', token: edit.undoToken }), /撤销后的评论未通过校验/);
+  assert.equal(t.b.comments[1].text, '编辑后的正文', 'failed undo must restore the state from before the attempt');
+  assert.equal(t.api.state('C').undo.token, edit.undoToken);
+  t.api.undo({ noteId: 'C', token: edit.undoToken });
+  assert.equal(t.b.comments[1].text, '普通文字');
+}
+{
+  const t = setup(), draft = t.api.draft({ noteId: 'C' });
+  const added = t.api.save({ noteId: 'C', token: draft.token, mode: 'text', text: '测试撤销新增' });
+  const before = t.saves;
+  t.b.removeCommentByIndex = () => {};
+  assert.throws(() => t.api.undo({ noteId: 'C', token: added.undoToken }), /移除/);
+  assert.equal(t.saves, before, 'a missing native removal must be detected before saving');
+  assert.equal(t.api.state('C').undo.token, added.undoToken);
+}
 
 {
   const { api, a } = setup();

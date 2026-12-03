@@ -46,8 +46,10 @@ function main() {
   const viteBin = getLocalBin(rootDir, "vite");
   const distCssPath = path.join(distAssetsDirPath, "app.css");
 
-  fs.rmSync(distDirPath, { recursive: true, force: true });
-  fs.mkdirSync(distAssetsDirPath, { recursive: true });
+  // The release builder owns a fresh destination. Never clear a caller's directory.
+  fs.mkdirSync(path.dirname(distDirPath), { recursive: true });
+  fs.mkdirSync(distDirPath);
+  fs.mkdirSync(distAssetsDirPath);
   prepareKatexCss(rootDir);
 
   execFileSync(viteBin, ["build", "--config", viteConfigPath, "--outDir", distAssetsDirPath], {

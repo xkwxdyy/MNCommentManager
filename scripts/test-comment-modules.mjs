@@ -4,7 +4,7 @@ import vm from 'node:vm';
 import { test } from 'node:test';
 import * as rules from '../web/src/lib/commentModules.mjs';
 const source = name => readFileSync(new URL(`../src/${name}.js`,import.meta.url),'utf8');
-const row = (type,text,index) => ({index,type,text});
+const row = (type,text,index) => ({index,type,text,capabilities:{canMove:true}});
 const comments = [row('textComment','前置',0),row('HtmlComment','空',1),row('HtmlComment','应用',2),row('markdownComment','\n## 方法\n正文保持完整',3),row('markdownComment','### 示例',4),row('textComment','正文',5),row('HtmlComment','应用',6),row('textComment','末尾',7)];
 const plain = value => JSON.parse(JSON.stringify(value));
 function setup() {
@@ -90,6 +90,18 @@ test('module extraction derives its scope natively, including hidden descendants
   const result=state.context.__MN_WEB_BRIDGE_COMMANDS_MNCommentManagerAddon.commands.extractCommentModule({}, {noteId:'card',moduleId:'module-2',title:'子卡片',removeOriginal:false,expectedRevision:0,expectedStructure:rules.structureSignature(comments)});
   assert.equal(result.createdNoteId,'child');assert.deepEqual(plain(args),['card',[5],'子卡片',false]);
 });
+test('move targets use positions for sparse indices and exclude all selected ancestors', () => {
+  const rows = comments.map(c => ({ ...c, index: c.index * 10 }));
+  const tree = rules.buildModules(rows, rules.PRESETS[2]);
+  const available = rules.bodyMoveTargets(tree, rows, [50, 50]).map(n => n.id);
+  assert.deepEqual(available, ['module-ungrouped', 'module-10', 'module-60']);
+  assert.throws(() => rules.bodyMoveTargets(tree, rows, [51]), /无效评论/);
+  assert.throws(() => rules.bodyMoveTargets(tree, rows, [20]), /结构标题/);
+  assert.deepEqual(rules.moduleMovePlan(tree, rows, 'module-20', 'down'), {
+    indices: [20, 30, 40, 50], targetIndex: rows.length,
+  });
+  assert.throws(() => rules.moduleMovePlan(tree, rows, 'module-30', 'up'), /同级边界/);
+});
 test('configuration readback ignores dictionary key enumeration order',()=>{
   const settings=rules.defaultSettings();settings.cardOverrides.z={profileId:'html',includeTitle:true};settings.cardOverrides.a={profileId:'nested',includeTitle:false};
   const reversed={...settings,cardOverrides:{a:settings.cardOverrides.a,z:settings.cardOverrides.z}};
@@ -105,4 +117,13 @@ test('native merged Markdown and text types use the same heading and text rules'
   const merged=[row('mergedMarkdownComment','## 合并章节',0),row('mergedTextComment','模块：补充',1)];
   assert.equal(rules.buildModules(merged,rules.PRESETS[1]).flat[0].title,'合并章节');
   assert.equal(rules.buildModules(merged,rules.PRESETS[3]).flat[1].title,'补充');
+});
+
+test('native store refuses a stale draft paired with a newer expected revision', () => {
+  const state = setup(), store = state.context.__MN_COMMENT_MODULE_STORE__;
+  const original = rules.defaultSettings();
+  store.save({ ...original, includeTitle: false }, 0);
+  assert.throws(() => store.save({ ...original, defaultProfileId: 'nested' }, 1), /已变化/);
+  assert.equal(state.writes, 1);
+  assert.equal(store.read().includeTitle, false);
 });

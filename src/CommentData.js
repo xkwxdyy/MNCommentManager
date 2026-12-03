@@ -1,5 +1,5 @@
 var __MN_COMMENT_DATA__ = (function () {
-  const MARGNOTE_LINK_RE = /^marginnote\d*(?:app)?:\/\/note\/([0-9A-Fa-f-]{36})(?:\/[^\s]*)?$/i;
+  const MARGNOTE_LINK_RE = /^marginnote\d*(?:app)?:\/\/note\/([\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12})(?:\/[^\s]*)?$/i;
   const MARKDOWN_LINK_RE = /\[([^\]]+?)\]\(([^)]+?)\)/g;
   const TEXT_EDITABLE_TYPES = [
     "textComment",
@@ -63,17 +63,19 @@ var __MN_COMMENT_DATA__ = (function () {
     return Array.isArray(raw) ? raw.slice() : [];
   }
 
-  function getDetailedComments(note, rawComments) {
+  function getDetailedComments(note, rawComments, indices) {
     if (!note) return [];
     if (typeof MNComment !== "undefined" && typeof MNComment.new === "function") {
-      return rawComments.map((comment, index) => {
-        try { return MNComment.new(comment, index, note.note || note) || null; }
+      return (indices || rawComments).map((value, position) => {
+        const index = indices ? value : position;
+        try { return MNComment.new(rawComments[index], index, note.note || note) || null; }
         catch (_) { return null; } // The serializer retains the raw comment at this index.
       });
     }
     try {
       const comments = note.MNComments;
-      return Array.isArray(comments) && comments.length === rawComments.length ? comments.slice() : [];
+      if (!Array.isArray(comments) || comments.length !== rawComments.length) return [];
+      return indices ? indices.map(index => comments[index]) : comments.slice();
     } catch (_) { return []; }
   }
 
@@ -164,7 +166,24 @@ var __MN_COMMENT_DATA__ = (function () {
     }
   }
 
-  function getExcerptState(note) {
+  function hasKeepFirstExcerpt(note) {
+    const raw = getRawNote(note);
+    if (String(raw.excerptText || note.mainExcerptText || note.excerptText || "").trim()) return true;
+    const picture = raw.excerptPic || (raw !== note && note.excerptPic);
+    if (picture?.video) return true;
+    // MNUtils identifies blank writing areas in its synthetic page range.
+    if (Array.isArray(picture?.selLst) && picture.selLst.some(item => item?.pageNo > 10000)) {
+      const blank = note.isBlankNote;
+      if (blank === true) return false;
+      if (blank !== false) throw new Error("无法确认留白卡是否有实际摘录，请检查后再处理");
+    }
+    if (picture?.paint || picture?.selLst?.length) return true;
+    const type = getExcerptType(note);
+    if (type !== "image" && type !== "audio" && type !== "video") return false;
+    return !!(getExcerptMediaHash(note, type) || getExcerptMediaData(note, type));
+  }
+
+  function getExcerptState(note, type = getExcerptType(note), mediaData = note && getExcerptMediaData(note, type)) {
     if (!note) {
       return {
         present: false,
@@ -183,11 +202,9 @@ var __MN_COMMENT_DATA__ = (function () {
     }
 
     const rawNote = getRawNote(note);
-    const type = getExcerptType(note);
     const text = getExcerptText(note);
     const excerptPic = note && note.excerptPic || rawNote && rawNote.excerptPic;
     const mediaHash = getExcerptMediaHash(note, type);
-    const mediaData = getExcerptMediaData(note, type);
     const imageBase64 = type === "image" ? normalizeMediaBase64(mediaData) : "";
     const present = !!(
       text.trim() ||
@@ -212,13 +229,14 @@ var __MN_COMMENT_DATA__ = (function () {
       text,
       textMarkdown: !!(note && note.excerptTextMarkdown || rawNote && rawNote.excerptTextMarkdown),
       imageBase64,
-      imageMimeType: imageBase64 ? "image/jpeg" : "",
+      mediaHash,
+      imageMimeType: imageBase64 ? (imageMimeType(imageBase64) || "image/jpeg") : "",
       conversion: {
         eligible: conversionEligible,
         reason: conversionReason,
       },
       capabilities: {
-        canCopyText: present && type === "text" && !!text.trim(),
+        canCopyText: present && (type === "text" || type === "image") && !!text.trim(),
         canCopyImage: present && type === "image" && !!(mediaData || excerptPic || mediaHash),
         canMergeText: present && type === "text" && !!text.trim(),
         canExtract: present && (type === "text" || type === "image"),
@@ -249,6 +267,7 @@ var __MN_COMMENT_DATA__ = (function () {
   function extractPureMarginNoteLink(text) {
     const source = toStringValue(text).trim();
     const normalized = source.indexOf("- ") === 0 ? source.slice(2).trim() : source;
+    if (/\s/.test(normalized)) return null;
     const withoutQuery = normalized.split(/[?#]/)[0];
     const match = withoutQuery.match(MARGNOTE_LINK_RE);
     return match && match[1] ? {
@@ -267,19 +286,12 @@ var __MN_COMMENT_DATA__ = (function () {
     );
   }
 
-  function resolveLinkedNoteTitle(text) {
-    const link = extractPureMarginNoteLink(text);
-    if (!link) return "";
-    const linkedNote = getWrappedNoteById(link.noteId);
-    return linkedNote && linkedNote.noteTitle ? String(linkedNote.noteTitle) : "";
-  }
-
   function classifyTextComment(text, detailedType, markdownFlag) {
     const source = toStringValue(text);
     const trimmed = source.trim();
     if (!trimmed) return "blankTextComment";
     if (extractPureMarginNoteLink(source)) {
-      return /\/summary(?:\/|$)/i.test(source) ? "summaryComment" : "linkComment";
+      return /\/summary(?:\/|$)/i.test(trimmed.split(/[?#]/)[0]) ? "summaryComment" : "linkComment";
     }
     if (detailedType === "markdownLinkComment") return detailedType;
     if (markdownFlag || normalizeMarkdownLinks(source).length > 0 || detailedType === "markdownComment") {
@@ -341,17 +353,22 @@ var __MN_COMMENT_DATA__ = (function () {
     return candidates.length > 0 ? candidates[0] : "";
   }
 
-  function extractImageData(rawComment, detailedComment) {
-    const candidates = [
-      extractImageHash(rawComment, detailedComment),
-    ].filter(Boolean);
-
-    for (const hash of candidates) {
-      const media = MNUtil.getMediaByHash(hash);
-      const base64 = normalizeMediaBase64(media);
-      if (base64) return base64;
-    }
+  function imageMimeType(base64) {
+    if (base64.startsWith("iVBORw0KGg")) return "image/png";
+    if (base64.startsWith("/9j/")) return "image/jpeg";
+    if (base64.startsWith("R0lGOD")) return "image/gif";
     return "";
+  }
+
+  function imagePasteboardType(data) {
+    let header = data;
+    const length = typeof data.length === "function" ? data.length() : data.length;
+    if (length === 0) throw new Error("图片数据为空，请刷新后再试");
+    if (typeof data.subdataWithRange === "function" && Number.isSafeInteger(length) && length > 12) {
+      header = data.subdataWithRange({ location: 0, length: 12 });
+    }
+    const mime = imageMimeType(normalizeMediaBase64(header));
+    return { "image/png": "public.png", "image/jpeg": "public.jpeg", "image/gif": "com.compuserve.gif" }[mime];
   }
 
   function extractDrawingHash(rawComment, detailedComment) {
@@ -364,8 +381,7 @@ var __MN_COMMENT_DATA__ = (function () {
     return candidates.length > 0 ? String(candidates[0]) : "";
   }
 
-  function extractDrawingPreview(rawComment, detailedComment) {
-    const drawingHash = extractDrawingHash(rawComment, detailedComment);
+  function extractDrawingPreview(drawingHash) {
     if (!drawingHash) return { drawingHash: "", dataURI: "", error: "", pending: false };
     try {
       const preview = __MN_HANDWRITING_PREVIEW_MNCommentManagerAddon.renderMediaDataURI(drawingHash);
@@ -406,14 +422,11 @@ var __MN_COMMENT_DATA__ = (function () {
     return "";
   }
 
-  function countReverseLinks(noteId, linkedNoteId) {
-    const sourceId = normalizeNoteId(noteId);
-    const targetNote = getWrappedNoteById(linkedNoteId);
-    if (!sourceId || !targetNote || !Array.isArray(targetNote.comments)) return 0;
-    return targetNote.comments.reduce((count, targetComment) => {
-      const reverseLink = extractPureMarginNoteLink(targetComment && targetComment.text);
-      return reverseLink && reverseLink.noteId === sourceId ? count + 1 : count;
-    }, 0);
+  function directCardLinkId(raw) {
+    if (!raw || raw.type !== "TextNote" || raw.rtf) return "";
+    const link = extractPureMarginNoteLink(raw.text);
+    if (!link || /\s/.test(link.url) || !/\/note\/[0-9a-f-]{36}\/?$/i.test(link.url.split(/[?#]/)[0])) return "";
+    return link.noteId;
   }
 
   function buildCapabilities(type, rawComment, text, imageBase64, imageHash, drawingPreview, audioHash, linked, markdownLinks) {
@@ -431,8 +444,8 @@ var __MN_COMMENT_DATA__ = (function () {
       canCopyImage: IMAGE_TYPES.indexOf(type) >= 0 && !!(imageBase64 || imageHash),
       canCopyAudio: false,
       canFocusLink: !!linked && (type === "linkComment" || type === "summaryComment"),
-      canUpdateLink: !!linked && (type === "linkComment" || type === "summaryComment"),
-      canBidirectionalDelete: !!linked && type === "linkComment",
+      canUpdateLink: originalType === "TextNote" && !rawComment.rtf && !!linked && (type === "linkComment" || type === "summaryComment"),
+      canBidirectionalDelete: type === "linkComment" && !!directCardLinkId(rawComment),
       canExtractText: hasText,
       canDelete: true,
       canMove: true,
@@ -460,16 +473,51 @@ var __MN_COMMENT_DATA__ = (function () {
     return "unknown";
   }
 
-  function serializeComment(note, rawComment, detailedComment, index) {
+  function commentIdentity(rawComment, detailedComment, index) {
     const text = getCommentText(rawComment, detailedComment);
     const type = classifyComment(rawComment, detailedComment);
-    const markdownLinks = normalizeMarkdownLinks(text);
-    const imageBase64 = extractImageData(rawComment, detailedComment);
-    const imageHash = extractImageHash(rawComment, detailedComment);
-    const drawingPreview = extractDrawingPreview(rawComment, detailedComment);
-    const audioHash = extractAudioHash(rawComment, detailedComment);
     const linked = extractPureMarginNoteLink(text);
-    const reverseCount = linked && type === "linkComment" ? countReverseLinks(note && note.noteId, linked.noteId) : 0;
+    return {
+      index,
+      originalType: toStringValue(rawComment && rawComment.type),
+      type,
+      orderIdentity: JSON.stringify([rawComment?.mnCommentId || "", rawComment?.noteid || rawComment?.noteId || "",
+        rawComment?.field ?? null, !!rawComment?.fieldLabel, rawComment?.author || "", !!rawComment?.markdown]),
+      text,
+      htmlText: rawComment && rawComment.type === "HtmlNote" ? text : "",
+      imageHash: extractImageHash(rawComment, detailedComment),
+      audioHash: extractAudioHash(rawComment, detailedComment),
+      drawingHash: extractDrawingHash(rawComment, detailedComment),
+      linkedNoteId: linked?.noteId || "",
+      linkedNoteUrl: linked?.url || "",
+    };
+  }
+
+  function getSelectedCommentRows(note, rawComments, indices) {
+    if (!indices.length) return [];
+    const details = getDetailedComments(note, rawComments, indices);
+    return indices.map((index, position) => {
+      const row = commentIdentity(rawComments[index], details[position], index);
+      row.canCopyImage = IMAGE_TYPES.includes(row.type) && !!row.imageHash;
+      return row;
+    });
+  }
+
+  function serializeComment(note, rawComment, detailedComment, index, foldState, linkTargets) {
+    const identity = commentIdentity(rawComment, detailedComment, index);
+    const { type, text, imageHash, audioHash } = identity;
+    const markdownLinks = normalizeMarkdownLinks(text);
+    const imageBase64 = imageHash ? normalizeMediaBase64(MNUtil.getMediaByHash(imageHash)) : "";
+    const drawingPreview = extractDrawingPreview(identity.drawingHash);
+    const linkedId = identity.linkedNoteId;
+    let target;
+    if (linkedId) {
+      if (!linkTargets.has(linkedId)) {
+        const targetNote = getWrappedNoteById(linkedId);
+        linkTargets.set(linkedId, { note: targetNote, title: toStringValue(targetNote && targetNote.noteTitle) });
+      }
+      target = linkTargets.get(linkedId);
+    }
     const capabilities = buildCapabilities(
       type,
       rawComment,
@@ -478,25 +526,30 @@ var __MN_COMMENT_DATA__ = (function () {
       imageHash,
       drawingPreview.dataURI,
       audioHash,
-      linked,
+      linkedId,
       markdownLinks,
     );
 
+    let reverseCount = 0;
+    const sourceId = normalizeNoteId(note.noteId);
+    if (target && sourceId && capabilities.canBidirectionalDelete && linkedId !== sourceId) {
+      if (target.reverseCount === undefined) {
+        const rows = target.note && target.note.comments;
+        target.reverseCount = Array.isArray(rows) ? rows.reduce((count, row) => count + Number(directCardLinkId(row) === sourceId), 0) : 0;
+      }
+      reverseCount = target.reverseCount;
+    }
+    const richFormat = typeof __MN_COMMENT_RICH_FORMAT__ !== "undefined" && rawComment?.type === "HtmlNote" ? __MN_COMMENT_RICH_FORMAT__.describe(rawComment) : null;
     return {
-      index,
-      originalType: toStringValue(rawComment && rawComment.type),
-      type,
+      ...identity,
+      ...(type === "HtmlComment" && typeof __MN_COMMENT_HTML__ !== "undefined" ? {conversionRevision: __MN_COMMENT_HTML__.revision(rawComment, index)} : {}),
       detailedType: type,
-      text,
-      htmlText: rawComment && rawComment.type === "HtmlNote" ? text : "",
-      richFormat: typeof __MN_COMMENT_RICH_FORMAT__ !== "undefined" && rawComment?.type === "HtmlNote" ? __MN_COMMENT_RICH_FORMAT__.describe(rawComment) : null,
-      richEditing: typeof __MN_RICH_COMMENTS_MNCommentManagerAddon__ !== "undefined" ? __MN_RICH_COMMENTS_MNCommentManagerAddon__.access(note, rawComment, index) : null,
+      richFormat,
+      richEditing: typeof __MN_RICH_COMMENTS_MNCommentManagerAddon__ !== "undefined" ? __MN_RICH_COMMENTS_MNCommentManagerAddon__.access(note, rawComment, index, foldState, richFormat) : null,
       lifecycleStage: buildLifecycleStage(type, rawComment),
       capabilities,
       imageBase64,
-      imageHash,
-      imageMimeType: imageBase64 ? "image/jpeg" : "",
-      drawingHash: drawingPreview.drawingHash,
+      imageMimeType: imageBase64 ? (imageMimeType(imageBase64) || "image/jpeg") : "",
       drawingPreviewDataURI: drawingPreview.dataURI,
       drawingPreviewError: drawingPreview.error,
       drawingPreviewPending: drawingPreview.pending === true,
@@ -504,11 +557,8 @@ var __MN_COMMENT_DATA__ = (function () {
       drawingPreviewOnly: drawingPreview.previewOnly === true,
       drawingPreviewDiagnostics: drawingPreview.diagnostics || [],
       mediaKind: capabilities.hasImage ? "image" : (capabilities.hasAudio ? "audio" : ""),
-      audioHash,
-      linkedNoteId: linked ? linked.noteId : "",
-      linkedNoteTitle: linked ? resolveLinkedNoteTitle(text) : "",
-      linkedNoteUrl: linked ? linked.url : "",
-      linkDirection: linked && type === "linkComment" ? (reverseCount > 0 ? "both" : "one-way") : "",
+      linkedNoteTitle: target ? target.title : "",
+      linkDirection: capabilities.canBidirectionalDelete ? (reverseCount > 0 ? "both" : "one-way") : "",
       reverseLinkCount: reverseCount,
       markdownLinks,
       hasMarkdownLinks: markdownLinks.length > 0,
@@ -528,15 +578,16 @@ var __MN_COMMENT_DATA__ = (function () {
 
     const rawComments = getRawComments(note);
     const detailedComments = getDetailedComments(note, rawComments);
-    const comments = rawComments.map((comment, index) => (
-      serializeComment(note, comment, detailedComments[index] || null, index)
-    ));
     const foldState = __MN_COMMENT_FOLD_STATE_MNCommentManagerAddon.read(note);
-    if (foldState.supported && foldState.comments.length !== comments.length) {
+    if (foldState.supported && foldState.comments.length !== rawComments.length) {
       foldState.supported = false;
       foldState.code = "COMMENT_CHANGED";
       foldState.error = "评论列表已变化，请刷新后重试";
     }
+    const linkTargets = new Map();
+    const comments = rawComments.map((comment, index) => (
+      serializeComment(note, comment, detailedComments[index] || null, index, foldState, linkTargets)
+    ));
     if (foldState.supported) {
       comments.forEach((comment, index) => {
         comment.collapsed = foldState.comments[index].collapsed;
@@ -566,12 +617,17 @@ var __MN_COMMENT_DATA__ = (function () {
     getCurrentNote,
     getWrappedNoteById,
     getCurrentNoteSnapshot,
+    getRawComments,
+    getSelectedCommentRows,
+    imagePasteboardType,
     getNoteSnapshot,
     getExcerptState,
+    hasKeepFirstExcerpt,
     getExcerptType,
     getExcerptText,
     getExcerptMediaData,
     extractPureMarginNoteLink,
+    directCardLinkId,
     normalizeNoteId,
   };
 })();

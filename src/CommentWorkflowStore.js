@@ -38,6 +38,8 @@ var __MN_COMMENT_WORKFLOW_STORE__ = (function () {
     return result;
   }
 
+  const templateIds = new Set(templates().map((item) => item.id));
+
   function now() {
     return Date.now();
   }
@@ -134,7 +136,7 @@ var __MN_COMMENT_WORKFLOW_STORE__ = (function () {
       }
       const legacy = version < SCHEMA_VERSION;
       const ordered = legacy ? sortLegacyForMenu(workflows.filter(Boolean)) : workflows.filter(Boolean);
-      if (legacy) ordered.forEach((workflow, index) => { workflow.menu = menuSettings(null, templates().length + index); });
+      if (legacy) ordered.forEach((workflow, index) => { workflow.menu = menuSettings(null, templateIds.size + index); });
       return {
         version: SCHEMA_VERSION,
         workflows: legacy ? templates().filter((template) => !ordered.some((workflow) => workflow.id === template.id)).map(normalizeWorkflow).concat(ordered) : ordered,
@@ -179,11 +181,7 @@ var __MN_COMMENT_WORKFLOW_STORE__ = (function () {
       }
     }
     writeDocument(document.workflows);
-    const stored = readDocument(true);
-    if (stored.needsMigration || JSON.stringify(canonicalValue(stored.workflows)) !== JSON.stringify(canonicalValue(document.workflows))) {
-      throw new Error("工作流迁移结果未通过回读校验，请从备份恢复配置");
-    }
-    return stored;
+    return verifyStoredWorkflows(document.workflows, "工作流迁移结果未通过回读校验，请从备份恢复配置");
   }
 
   function normalizeScope(scope) {
@@ -268,7 +266,7 @@ var __MN_COMMENT_WORKFLOW_STORE__ = (function () {
       id,
       name: name.slice(0, 120),
       scope: normalizeScope(raw.scope),
-      templateId: templates().some((item) => item.id === raw.templateId) ? raw.templateId : "",
+      templateId: templateIds.has(raw.templateId) ? raw.templateId : "",
       menu: menuSettings(raw.menu, 0),
       steps,
       invalidSelectors,
@@ -337,10 +335,7 @@ var __MN_COMMENT_WORKFLOW_STORE__ = (function () {
     writeDocument(document.workflows);
     // Verify the actual file instead of trusting the write boolean or echoing the draft.
     try {
-      const stored = readDocument(true).workflows.find((item) => item.id === next.id);
-      if (!stored || JSON.stringify(canonicalValue(stored)) !== JSON.stringify(canonicalValue(next))) {
-        throw new Error("工作流回读内容与保存请求不一致");
-      }
+      verifyStoredWorkflows(document.workflows, "工作流回读内容与保存请求不一致");
     } catch (cause) {
       const error = new Error("保存结果未确认：工作流文件未通过回读校验，请核对保存状态；当前草稿已保留");
       error.code = "WORKFLOW_SAVE_UNCONFIRMED";
@@ -360,6 +355,14 @@ var __MN_COMMENT_WORKFLOW_STORE__ = (function () {
     return value;
   }
 
+  function verifyStoredWorkflows(expected, message) {
+    const stored = readDocument(true);
+    if (stored.needsMigration || JSON.stringify(canonicalValue(stored.workflows)) !== JSON.stringify(canonicalValue(expected))) {
+      throw new Error(message);
+    }
+    return stored;
+  }
+
   function remove(id) {
     const normalizedId = stringValue(id).trim();
     if (!normalizedId) return false;
@@ -367,7 +370,7 @@ var __MN_COMMENT_WORKFLOW_STORE__ = (function () {
     const next = document.workflows.filter((item) => item.id !== normalizedId);
     if (next.length === document.workflows.length) return false;
     writeDocument(next);
-    if (readDocument(true).workflows.some((item) => item.id === normalizedId)) throw new Error("工作流删除结果未通过回读校验");
+    verifyStoredWorkflows(next, "工作流删除结果未通过回读校验");
     return true;
   }
 
@@ -391,15 +394,14 @@ var __MN_COMMENT_WORKFLOW_STORE__ = (function () {
     if (mode !== "single" && mode !== "batch") throw new Error("菜单范围无效");
     const document = readManagedDocument();
     const currentIds = sortForMenu(document.workflows, mode).map((item) => item.id);
-    if (!Array.isArray(ids) || ids.length !== currentIds.length || new Set(ids).size !== ids.length || ids.some((id) => currentIds.indexOf(id) < 0)) {
+    const order = new Map(Array.isArray(ids) ? ids.map((id, index) => [id, index]) : []);
+    if (!Array.isArray(ids) || ids.length !== currentIds.length || order.size !== ids.length || currentIds.some((id) => !order.has(id))) {
       throw new Error("工作流列表已变化，请重新打开管理器后排序");
     }
     if (JSON.stringify(currentIds) !== JSON.stringify(expectedIds)) throw new Error("菜单顺序已变化，请重新打开管理器后排序");
-    document.workflows.forEach((item) => { item.menu[mode].order = ids.indexOf(item.id); });
+    document.workflows.forEach((item) => { item.menu[mode].order = order.get(item.id); });
     writeDocument(document.workflows);
-    const stored = readDocument(true).workflows;
-    if (JSON.stringify(sortForMenu(stored, mode).map((item) => item.id)) !== JSON.stringify(ids)) throw new Error("菜单排序结果未通过回读校验");
-    return sortForMenu(stored);
+    return sortForMenu(verifyStoredWorkflows(document.workflows, "菜单排序结果未通过回读校验").workflows);
   }
 
   function recordUsage(id) {

@@ -1,3 +1,4 @@
+import { excerptMoveSignature, structureSignature } from "./lib/commentModules.mjs";
 // @vitest-environment jsdom
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
@@ -69,6 +70,8 @@ it.each(["text", "image"])("asks before converting and moving a %s excerpt", asy
   await click(button("转换并移动"));
   expect(moves()).toEqual([["moveContentSelection", {
     noteId: snapshot.noteId, selection: { excerptSelected: true, commentIndices: [] }, targetIndex: 2,
+    expectedStructure: structureSignature(snapshot.comments), expectedRevision: snapshot.commentFold?.revision || "",
+    expectedExcerpt: excerptMoveSignature(snapshot.excerpt),
   }]]);
   expect(host.querySelector("#native-excerpt")).toBeNull();
   expect(notice()).toBeNull();

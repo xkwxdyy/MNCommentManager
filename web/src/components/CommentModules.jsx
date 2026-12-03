@@ -1,7 +1,7 @@
 import ActionIcon from "./ActionIcon";
 import HtmlSelect from "./HtmlSelect";
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { moduleIds, selectionState, toggleIds, moduleMovePlan, bodyMovePlan, effectiveSettings, validateSettings } from '../lib/commentModules.mjs';
+import { moduleIds, selectionState, toggleIds, bodyMoveTargets, validateSettings } from '../lib/commentModules.mjs';
 import './CommentModules.css';
 
 function IconButton({ label, name, ...props }) {
@@ -67,54 +67,50 @@ function Modal({ title, busy, returnFocus = null, onClose, children }) {
 }
 
 export function ModuleSettingsDialog({ settings, noteId, readError, onSave, onClose }) {
-  const [draft, setDraft] = useState(() => JSON.parse(JSON.stringify(settings)));
-  const current = effectiveSettings(draft, noteId);
-  const [scope, setScope] = useState(current.overridden ? 'card' : 'global');
-  const [profileId, setProfileId] = useState(current.profile.id);
-  const [includeTitle, setIncludeTitle] = useState(current.includeTitle);
-  const [cardDraft, setCardDraft] = useState(() => draft.cardOverrides[noteId] || { profileId: draft.defaultProfileId, includeTitle: draft.includeTitle });
+  const [base] = useState(() => settings);
+  const override = base.cardOverrides[noteId];
+  const [scope, setScope] = useState(override ? 'card' : 'global');
+  const [globalDraft, setGlobalDraft] = useState(() => ({ profileId: base.defaultProfileId, includeTitle: base.includeTitle }));
+  const [cardDraft, setCardDraft] = useState(() => override || globalDraft);
+  const [profiles, setProfiles] = useState(base.profiles);
   const [busy, setBusy] = useState(false), [error, setError] = useState('');
-  const profile = draft.profiles.find(p => p.id === profileId);
-  const updateProfile = patch => setDraft(value => ({ ...value, profiles: value.profiles.map(p => p.id === profileId ? { ...p, ...patch } : p) }));
-  const changeProfileId = value => {
-    setProfileId(value);
-    if (scope === 'global') setDraft(prev => ({ ...prev, defaultProfileId: value }));
-    else setCardDraft(prev => ({ ...prev, profileId: value }));
-  };
-  const changeIncludeTitle = checked => {
-    setIncludeTitle(checked);
-    if (scope === 'global') setDraft(prev => ({ ...prev, includeTitle: checked }));
-    else setCardDraft(prev => ({ ...prev, includeTitle: checked }));
-  };
-  const changeScope = value => {
-    setScope(value);
-    const target = value === 'global' ? { profileId: draft.defaultProfileId, includeTitle: draft.includeTitle } : cardDraft;
-    setProfileId(target.profileId); setIncludeTitle(target.includeTitle);
-  };
+  const { profileId, includeTitle } = scope === 'global' ? globalDraft : cardDraft;
+  const setChoice = scope === 'global' ? setGlobalDraft : setCardDraft;
+  const profile = profiles.find(p => p.id === profileId);
+  const updateProfile = patch => setProfiles(items => items.map(p => p.id === profileId ? { ...p, ...patch } : p));
+  const conflict = base.revision !== settings.revision;
   const save = async reset => {
+    if (busy || readError || conflict) return;
     setBusy(true); setError('');
     try {
-      const next = JSON.parse(JSON.stringify(draft));
-      if (reset) delete next.cardOverrides[noteId];
-      else if (scope === 'global') { next.defaultProfileId = profileId; next.includeTitle = includeTitle; }
-      else next.cardOverrides[noteId] = { profileId, includeTitle };
-      await onSave(validateSettings(next), settings.revision); onClose();
+      let next;
+      if (reset) {
+        const cardOverrides = { ...base.cardOverrides };
+        delete cardOverrides[noteId];
+        next = { ...base, cardOverrides };
+      } else if (scope === 'global') {
+        next = { ...base, profiles, defaultProfileId: profileId, includeTitle };
+      } else {
+        next = { ...base, profiles, cardOverrides: { ...base.cardOverrides, [noteId]: cardDraft } };
+      }
+      await onSave(validateSettings(next), base.revision);
+      onClose();
     } catch (e) { setError(e.message || String(e)); } finally { setBusy(false); }
   };
   return <Modal title="模块划分" busy={busy} onClose={onClose}>
     <p>单卡片设置优先于全局默认。修改方案规则会影响采用该方案的其他卡片。</p>
-    {readError ? <p className="dialog-error" role="alert">{readError}</p> : null}
-    <label>设置范围<HtmlSelect value={scope} disabled={busy} onChange={e => changeScope(e.target.value)}><option value="global">全局默认</option><option value="card">当前卡片</option></HtmlSelect></label>
-    <label>划分方案<HtmlSelect value={profileId} disabled={busy} onChange={e => changeProfileId(e.target.value)}>{draft.profiles.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</HtmlSelect></label>
+    {(readError || conflict) ? <p className="dialog-error" role="alert">{readError || '模块配置已变化，请取消后重新打开设置。'}</p> : null}
+    <label>设置范围<HtmlSelect value={scope} disabled={busy} onChange={e => setScope(e.target.value)}><option value="global">全局默认</option><option value="card">当前卡片</option></HtmlSelect></label>
+    <label>划分方案<HtmlSelect value={profileId} disabled={busy} onChange={e => setChoice({ profileId: e.target.value, includeTitle })}>{profiles.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</HtmlSelect></label>
     <fieldset disabled={busy}><legend>方案规则</legend>
       {['html','nested','text'].includes(profile.mode) ? <><label>匹配方式<HtmlSelect value={profile.match} onChange={e => updateProfile({ match: e.target.value })}><option value="all">全部匹配</option><option value="exact">精确匹配</option><option value="prefix">前缀匹配</option><option value="contains">包含匹配</option></HtmlSelect></label>
       {profile.match !== 'all' ? <label>匹配文本<input value={profile.value} maxLength={2000} onChange={e => updateProfile({ value: e.target.value })} /></label> : null}</> : null}
       {['markdown','nested'].includes(profile.mode) ? <div className="module-levels">标题级别{[1,2,3,4,5,6].map(level => <label key={level}><input type="checkbox" checked={profile.levels.includes(level)} onChange={e => updateProfile({ levels: e.target.checked ? [...profile.levels, level].sort() : profile.levels.filter(n => n !== level) })} />H{level}</label>)}<p>兼容 HtmlMD 的 method 和 level 标记。</p></div> : null}
     </fieldset>
-    <label className="module-inline-label"><input type="checkbox" checked={includeTitle} disabled={busy} onChange={e => changeIncludeTitle(e.target.checked)} />整组选择包含结构标题</label>
-    {scope === 'global' && draft.cardOverrides[noteId] ? <p>当前卡片已有覆盖设置，全局默认更改不会替换该覆盖。</p> : null}
+    <label className="module-inline-label"><input type="checkbox" checked={includeTitle} disabled={busy} onChange={e => setChoice({ profileId, includeTitle: e.target.checked })} />整组选择包含结构标题</label>
+    {scope === 'global' && override ? <p>当前卡片已有覆盖设置，全局默认更改不会替换该覆盖。</p> : null}
     {error ? <p className="dialog-error" role="alert">{error}</p> : null}
-    <div className="dialog-actions"><button type="button" className="secondary" disabled={busy} onClick={onClose}>取消</button>{draft.cardOverrides[noteId] ? <button type="button" className="secondary" disabled={busy || !!readError} onClick={() => save(true)}>恢复全局默认</button> : null}<button type="button" className="primary" disabled={busy || !!readError} onClick={() => save(false)}>{busy ? '保存中…' : '保存'}</button></div>
+    <div className="dialog-actions"><button type="button" className="secondary" disabled={busy} onClick={onClose}>取消</button>{override ? <button type="button" className="secondary" disabled={busy || !!readError || conflict} onClick={() => save(true)}>恢复全局默认</button> : null}<button type="button" className="primary" disabled={busy || !!readError || conflict} onClick={() => save(false)}>{busy ? '保存中…' : '保存'}</button></div>
   </Modal>;
 }
 
@@ -155,14 +151,14 @@ export function ModuleCommentList({ tree, comments, visibleComments, matchingCom
     const positions = new Map(comments.map((c, position) => [c.index, position]));
     return new Map((tree?.flat || []).map(node => {
       const ids = moduleIds(node, comments, tree.titleIds, includeTitle);
-      const canMove = direction => { try { moduleMovePlan(tree, comments, node.id, direction); return true; } catch { return false; } };
+      const move = tree.movesById.get(node.id);
       const contents = [...node.items.map(c => ({ start: positions.get(c.index), index: c.index })), ...node.children.map(child => ({ start: child.start, child }))];
       if (node.titleId !== null) contents.push({ start: node.start, index: node.titleId });
       return [node.id, {
         ids, hiddenCount: ids.filter(i => !matching.has(i)).length,
         folded: ids.length > 0 && ids.every(i => byIndex.get(i)?.collapsed === true),
         enabledFold: foldSupported && ids.length <= 200 && ids.every(i => byIndex.get(i)?.capabilities?.canSetCollapsed),
-        canMoveUp: canMove('up'), canMoveDown: canMove('down'),
+        canMoveUp: !!move?.up, canMoveDown: !!move?.down,
         hasBody: moduleIds(node, comments, tree.titleIds, false).length > 0,
         hasMatch: comments.slice(node.start, node.end).some(c => matching.has(c.index)),
         contents: contents.sort((a, b) => a.start - b.start),
@@ -178,8 +174,8 @@ export function ModuleCommentList({ tree, comments, visibleComments, matchingCom
     return () => { if (action) onModalChangeRef.current?.(false); };
   }, [action]);
   const open = (kind,node,returnFocus = null) => { onModalOpen?.(); setAction({ kind,node,returnFocus }); setTitle(node.title); setRemove(false); setError(''); setTarget(''); };
-  const bodyIndices = action ? moduleIds(action.node, comments, tree.titleIds, false) : [];
-  const targets = action ? tree.flat.filter(node => { try { bodyMovePlan(tree,comments,bodyIndices,node.id); return true; } catch { return false; } }) : [];
+  const bodyIndices = useMemo(() => action?.kind === 'body' ? moduleIds(action.node, comments, tree.titleIds, false) : [], [action, comments, tree]);
+  const targets = useMemo(() => bodyIndices.length ? bodyMoveTargets(tree, comments, bodyIndices) : [], [tree, comments, bodyIndices]);
   const submit = async () => {
     setBusy(true); setError('');
     try { await onAction(action.kind, { moduleId: action.node.id, indices: bodyIndices, targetId: target || targets[0]?.id, title, removeOriginal: remove }); setAction(null); }

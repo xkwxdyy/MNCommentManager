@@ -3,6 +3,7 @@ import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import App from "./App";
+import { structureSignature, excerptMoveSignature } from "./lib/commentModules.mjs";
 import MNBridge from "./lib/mnBridge";
 
 vi.mock("./lib/mnBridge", () => ({ default: { send: vi.fn() } }));
@@ -70,6 +71,7 @@ it("hides image excerpt text by default while retaining the image and copy actio
   await click(button("复制文本"));
   expect(MNBridge.send).toHaveBeenCalledWith("copyContentText", {
     noteId: snapshot.noteId, selection: { excerptSelected: true, commentIndices: [] },
+    expectedSelection: structureSignature([]), expectedExcerpt: excerptMoveSignature(snapshot.excerpt),
   });
   expect(snapshot.excerpt.text).toBe("图片中的原文");
 });

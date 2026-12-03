@@ -213,8 +213,6 @@ assert.ok(!extractConstArrow(source, "moveSelection").includes("setDialog"), "se
 
 const confirmationCases = [
   { name: "deleteSelection", fallback: "selection-summary", expected: "executeDeleteSelection" },
-  { name: "confirmBidirectionalDelete", fallback: "selection-summary", expected: 'runCommand("deleteBidirectionalLinks"' },
-  { name: "confirmSingleBidirectionalDelete", fallback: "comment-list", expected: 'runCommand("deleteBidirectionalLinks"' },
   { name: "openMergeDialog", fallback: "selection-summary", expected: 'runCommand("mergeContentSelection"' },
   { name: "openConvertHtmlToMarkdownDialog", fallback: "selection-summary", expected: 'runCommand("convertHtmlCommentsToMarkdown"' },
   { name: "openExtractDialog", fallback: "selection-summary", expected: 'runCommand("extractContentSelectionToChildNote"' },
@@ -228,6 +226,15 @@ for (const item of confirmationCases) {
   assert.ok(functionSource.includes(`document.getElementById("${item.fallback}")`), `${item.name} must provide its audited stable fallback region`);
   assert.ok(functionSource.includes(item.expected), `${item.name} must preserve its existing mutation path`);
   assert.ok(!functionSource.includes("setDialog(null)"), `${item.name} must not bypass the centralized focus-restoring close path`);
+}
+
+const linkDialog = extractConstArrow(source, "openBidirectionalDelete");
+for (const behavior of ["focusManaged: true", "closeBeforeConfirm: true", "returnFocusTarget", "document.getElementById(fallbackId)", 'runCommand("deleteBidirectionalLinks"']) {
+  assert.ok(linkDialog.includes(behavior), "the shared two-way deletion dialog must preserve " + behavior);
+}
+for (const [entry, fallback] of [["confirmBidirectionalDelete", "selection-summary"], ["confirmSingleBidirectionalDelete", "comment-list"]]) {
+  const opener = extractConstArrow(source, entry);
+  assert.ok(opener.includes("openBidirectionalDelete(") && opener.includes(`returnFocusTarget, "${fallback}"`));
 }
 
 const mergeSource = extractConstArrow(source, "openMergeDialog");

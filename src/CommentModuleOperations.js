@@ -13,12 +13,16 @@ var __MN_COMMENT_MODULE_OPERATIONS__ = (function () {
   function reorder(payload) {
     const p = prepare(payload);
     const plan = rules.moduleMovePlan(p.tree, p.snapshot.comments, payload.moduleId, payload.direction);
-    return __MN_COMMENT_MUTATIONS__.moveComments(payload.noteId, plan.indices, plan.targetIndex);
+    return __MN_COMMENT_MUTATIONS__.moveComments(payload.noteId, plan.indices, plan.targetIndex, {
+      expectedStructure: payload.expectedStructure, expectedRevision: p.snapshot.commentFold?.revision || "",
+    });
   }
   function moveBody(payload) {
     const p = prepare(payload);
     const plan = rules.bodyMovePlan(p.tree, p.snapshot.comments, payload.indices, payload.targetId);
-    return __MN_COMMENT_MUTATIONS__.moveModuleBodyComments(payload.noteId, plan.indices, plan.targetIndex);
+    return __MN_COMMENT_MUTATIONS__.moveModuleBodyComments(payload.noteId, plan.indices, plan.targetIndex, {
+      expectedStructure: payload.expectedStructure, expectedRevision: p.snapshot.commentFold?.revision || "",
+    });
   }
   function extract(payload) {
     const p = prepare(payload), node = p.tree.flat.find(n => n.id === payload.moduleId);

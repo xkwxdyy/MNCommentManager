@@ -85,10 +85,47 @@ if (require.main === module) {
   assert.equal(s.a.comments.length, 1, 'opening handwriting must not append the text draft');
 
   s.addon.webController = { view: { window: s.addon.window } };
-  s.context.__MN_WEB_API_MNCommentManagerAddon = { syncCurrentNote(controller) { assert.equal(controller, s.addon.webController); s.events.push('handwriting-refresh'); } };
+  s.context.__MN_WEB_API_MNCommentManagerAddon = { syncCurrentNote(controller) {
+    assert.equal(controller, s.addon.webController);
+    s.events.push('handwriting-refresh');
+    throw new Error('refresh unavailable');
+  } };
   assert.equal(editorPanel.onMessage('quickHandwritingFinished', { noteId: 'b', saved: true }).accepted, false);
-  editorPanel.onMessage('quickHandwritingFinished', { noteId: 'a', saved: true });
+  assert.throws(() => editorPanel.onMessage('quickHandwritingFinished', { noteId: 'a', saved: true }), /refresh unavailable/);
   assert(s.events.includes('handwriting-refresh'));
+  assert.equal(editorPanel.onMessage('getQuickHandwritingTarget').accepted, false);
+})().catch(error => { console.error(error); process.exitCode = 1; });
+
+(async () => {
+  const source = fs.readFileSync(process.env.MNCM_HANDWRITING_ENTRY || 'web/handwriting/open.js', 'utf8');
+  for (const [event, saved, accepted] of [['practice', false, true], ['comments', true, true], ['practice', true, false]]) {
+    const handlers = {}, messages = [];
+    let earlyEvent, reads = 0;
+    const mn = {
+      on(name, handler) { handlers[name] = handler; },
+      async call(command, payload) {
+        messages.push([command, payload]);
+        if (command === 'getQuickHandwritingTarget') return { noteId: 'a' };
+        return { accepted: command !== 'quickHandwritingOpened' || accepted };
+      },
+      async api(path) {
+        if (path.endsWith('/comments')) {
+          reads++;
+          return { revision: String(reads), comments: reads === 1 ? [] : [{ cardAnnotation: true, commentId: 'new' }] };
+        }
+        earlyEvent = handlers[event]({ noteid: 'a', saved });
+        return { editorOpened: true, noteid: 'a' };
+      },
+    };
+    await vm.runInNewContext(source, { mn, document: { getElementById: () => ({}) } });
+    // Minified IIFEs may discard their return value. Drain the mocked host messages.
+    await new Promise(resolve => setImmediate(resolve));
+    await earlyEvent;
+    const finished = messages.filter(([command]) => command === 'quickHandwritingFinished');
+    assert.equal(finished.length, accepted ? 1 : 0);
+    if (accepted) assert.equal(finished[0][1].saved, saved);
+    else assert.equal(messages.at(-1)[0], 'quickHandwritingFailed');
+  }
 })().catch(error => { console.error(error); process.exitCode = 1; });
 {
   const s = setup();
@@ -252,6 +289,23 @@ if (require.main === module) {
 }
 
 const closeInput = s => { s.api.requestClose(s.addon.quickCommentController, { sessionId: s.api.getState(s.addon.quickCommentController).sessionId }); while (s.timers.length) s.timers.shift()(); };
+{
+  const s = setup();
+  s.api.updateDraft(s.controller, { ...s.payload, text: 'A 的草稿' });
+  assert.equal(s.open('a'), s.controller);
+  assert.throws(() => s.open('b'), /先关闭.*输入窗口/);
+  assert.equal(s.api.getState(s.controller).draft, 'A 的草稿');
+  assert.equal(s.a.comments.length, 1);
+  assert.equal(s.b.comments.length, 1);
+  closeInput(s);
+  const b = s.api.getState(s.open('b'));
+  assert.equal(b.noteId, 'b');
+  assert.equal(b.draft, '');
+  closeInput(s);
+  assert.notEqual(s.api.getState(s.open('b')).sessionId, b.sessionId, 'closed empty drafts can be released');
+  closeInput(s);
+  assert.equal(s.api.getState(s.open('a')).draft, 'A 的草稿');
+}
 {
   const s = setup(); s.payload.markdown = true;
   s.api.append(s.controller, s.payload); closeInput(s);

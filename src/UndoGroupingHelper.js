@@ -83,9 +83,13 @@ var __MN_UNDO_GROUPING_MNCommentManagerAddon = (function () {
     ids.forEach(pushNotebookId);
     depth += 1;
     let result;
+    let active = true;
+    let called = false;
     let callbackError;
     let callbackFailed = false;
     const invoke = () => {
+      if (!active || called) return;
+      called = true;
       try { result = fn(); }
       catch (error) { callbackFailed = true; callbackError = error; }
     };
@@ -113,10 +117,12 @@ var __MN_UNDO_GROUPING_MNCommentManagerAddon = (function () {
       }
       // Native JSValue callbacks may swallow JS exceptions at the Objective-C boundary.
       if (callbackFailed) throw callbackError;
+      if (!called) throw new Error("撤销分组未执行操作，请重新检查卡片状态");
     } finally {
+      active = false;
       depth = Math.max(0, depth - 1);
       pendingNotebookIds = startedIds;
-      console.log(`[MN Comment Manager] ${actionName || "mutation"} completed (${Date.now() - startedAt}ms, ${undoMode})`);
+      console.log(`[MN Comment Manager] ${actionName || "mutation"} ended (${Date.now() - startedAt}ms, ${undoMode})`);
     }
     return result;
   }

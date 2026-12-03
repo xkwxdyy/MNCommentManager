@@ -37,6 +37,9 @@ function addNoteMethods(note) {
   note.removeCommentsByIndices = function (indices) {
     indices.slice().sort((a, b) => b - a).forEach((index) => this.removeCommentByIndex(index));
   };
+  note.appendTextComment = function (text) {
+    this.comments.push({ type: "TextNote", text });
+  };
   note.appendMarkdownComment = function (text) {
     this.comments.push({ type: "TextNote", text, markdown: true });
   };
@@ -232,6 +235,7 @@ vm.createContext(context);
 vm.runInContext(fs.readFileSync(path.join(sourceRoot, "NoteAccess.js"), "utf8"), context);
 vm.runInContext(fs.readFileSync(path.join(sourceRoot, "CommentFoldState.js"), "utf8"), context);
 vm.runInContext(commentDataSource, context, { filename: "CommentData.js" });
+vm.runInContext(fs.readFileSync(path.join(sourceRoot, "RichCommentLifecycle.js"), "utf8"), context);
 vm.runInContext(mutationsSource, context, { filename: "CommentMutations.js" });
 
 assert.throws(
@@ -246,6 +250,7 @@ const singleContractNote = addNoteMethods({
   excerptText: "",
   parentNote: parent,
 });
+registry.set(singleContractNote.noteId, singleContractNote);
 [
   "keepFirstContentForNotes",
   "convertHtmlCommentsToMarkdownForNotes",

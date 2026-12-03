@@ -51,7 +51,7 @@ var __MN_HANDWRITING_PREVIEW_MNCommentManagerAddon = (function () {
 
   function setCachedPreview(mediaId, rendered) {
     const key = String(mediaId || "");
-    if (!key || !rendered || !rendered.dataURI) return;
+    if (!key || !rendered || !rendered.dataURI || rendered.dataURI.length > PREVIEW_CACHE_MAX_CHARACTERS) return;
     if (previewCache.has(key)) previewCache.delete(key);
     previewCache.set(key, rendered);
     let totalCharacters = 0;

@@ -25,10 +25,11 @@ const notes = Object.keys(snapshots).reduce((result, id) => {
   result[id] = { noteId: id };
   return result;
 }, {});
+let snapshotReads = 0;
 const context = {
   console: { log() {} },
   __MN_COMMENT_DATA__: {
-    getNoteSnapshot(note) { return snapshots[note.noteId]; },
+    getNoteSnapshot(note) { snapshotReads += 1; return snapshots[note.noteId]; },
   },
 };
 vm.createContext(context);
@@ -44,7 +45,10 @@ const result = context.__MN_WEB_BRIDGE_COMMANDS_MNCommentManagerAddon.commands.p
     token: "batch-1",
     workflow: {
       id: "preview-position",
-      steps: [{ kind: "select", selector: { position: { mode: "range", start: 0, end: -2 } } }],
+      steps: [
+        { kind: "select", selector: { position: { mode: "range", start: 0, end: -2 } } },
+        { kind: "select", selector: { order: "reverse" } },
+      ],
     },
   },
 );
@@ -53,6 +57,16 @@ assert.strictEqual(result.cards[0].commentCount, 3);
 assert.deepStrictEqual(result.steps[0].perCard[0].indices, [0, 1]);
 assert.strictEqual(result.steps[0].perCard[1].positionOutOfRange, true);
 assert.strictEqual(result.steps[0].perCard[1].matched, 0);
+assert.deepStrictEqual(result.steps[1].perCard[0].indices, [2, 1, 0]);
+assert.strictEqual(result.steps[1].totalMatched, 4);
+assert.strictEqual(snapshotReads, 2, "overview and both selectors must use the same two snapshots");
+snapshots.B.comments = [];
+const next = context.__MN_WEB_BRIDGE_COMMANDS_MNCommentManagerAddon.commands.previewBatchWorkflow(
+  { addon }, { token: "batch-1", workflow: { steps: [{ kind: "select" }] } },
+);
+assert.strictEqual(next.cards[1].commentCount, 0);
+assert.strictEqual(next.steps[0].perCard[1].matched, 0);
+assert.strictEqual(snapshotReads, 4, "a new preview must observe fresh data");
 assert.throws(() => context.__MN_WEB_BRIDGE_COMMANDS_MNCommentManagerAddon.commands.previewBatchWorkflow(
   { addon }, { token: "stale-batch", workflow: { steps: [] } },
 ), /多选卡片已变化/);

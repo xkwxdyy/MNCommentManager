@@ -61,63 +61,51 @@ var __MN_COMMENT_BATCH_EDITOR__ = (function () {
     return normalized.capabilities.every((capability) => comment.capabilities && comment.capabilities[capability] === true);
   }
 
-  function resolveSelectionFromSnapshot(snapshot, selector) {
-    const normalized = normalizeSelector(selector);
+  function resolveSelectionFromSnapshot(snapshot, normalized) {
     if (normalized.position && normalized.position.invalid) throw new Error(normalized.position.error);
     const comments = Array.isArray(snapshot.comments) ? snapshot.comments : [];
     const count = comments.length;
-    let positionSet = null;
+    let candidates = comments;
     let positionValid = true;
-    if (normalized.position && normalized.position.mode === "single") {
-      const resolved = normalized.position.index < 0 ? count + normalized.position.index : normalized.position.index;
-      positionValid = resolved >= 0 && resolved < count;
-      positionSet = positionValid ? new Set([resolved]) : new Set();
-    } else if (normalized.position && normalized.position.mode === "range") {
-      const rawStart = normalized.position.start;
-      const rawEnd = normalized.position.end;
+    if (normalized.position) {
+      const position = normalized.position;
+      const rawStart = position.mode === "single" ? position.index : position.start;
+      const rawEnd = position.mode === "single" ? position.index : position.end;
       const start = rawStart < 0 ? count + rawStart : rawStart;
       const end = rawEnd < 0 ? count + rawEnd : rawEnd;
       // Do not clamp a range: a missing endpoint means this card is skipped.
       positionValid = start >= 0 && start < count && end >= 0 && end < count;
-      if (positionValid) {
-        const low = Math.min(start, end);
-        const high = Math.max(start, end);
-        positionSet = new Set();
-        for (let index = low; index <= high; index += 1) positionSet.add(index);
-      } else {
-        positionSet = new Set();
-      }
+      candidates = positionValid ? comments.slice(Math.min(start, end), Math.max(start, end) + 1) : comments.slice(0, 0);
     }
-    const indices = comments
-      .filter((comment, position) => (positionSet === null || positionSet.has(position)) && matches(comment, normalized))
-      .map((comment) => comment.index);
-    return {
-      selector: normalized,
-      indices: normalized.order === "reverse" ? indices.reverse() : indices,
-      positionValid: normalized.position === null ? true : positionValid,
-    };
+    const selected = candidates.filter((comment) => matches(comment, normalized));
+    if (normalized.order === "reverse") selected.reverse();
+    return { selected, positionValid };
   }
 
   function selectCommentIndices(note, selector) {
     const snapshot = __MN_COMMENT_DATA__.getNoteSnapshot(note);
-    return resolveSelectionFromSnapshot(snapshot, selector).indices;
+    return resolveSelectionFromSnapshot(snapshot, normalizeSelector(selector)).selected.map(comment => comment.index);
   }
 
-  function previewSelection(note, selector) {
-    const snapshot = __MN_COMMENT_DATA__.getNoteSnapshot(note);
+  function previewSnapshot(snapshot, selector) {
     const result = resolveSelectionFromSnapshot(snapshot, selector);
     return {
-      indices: result.indices,
-      matched: result.indices.length,
+      indices: result.selected.map(comment => comment.index),
+      matched: result.selected.length,
       positionValid: result.positionValid,
       positionOutOfRange: result.positionValid === false,
     };
   }
 
-  function buildOverview(notes) {
+  function previewSelection(note, selector) {
+    return previewSnapshot(__MN_COMMENT_DATA__.getNoteSnapshot(note), normalizeSelector(selector));
+  }
+
+  function buildOverview(notes, visitSnapshot) {
     const source = Array.isArray(notes) ? notes : [];
     return source.map((note) => {
       const snapshot = __MN_COMMENT_DATA__.getNoteSnapshot(note);
+      if (visitSnapshot) visitSnapshot(snapshot);
       const counts = { all: 0, text: 0, markdown: 0, html: 0, image: 0, link: 0 };
       (snapshot.comments || []).forEach((comment) => {
         counts.all += 1;
@@ -138,56 +126,30 @@ var __MN_COMMENT_BATCH_EDITOR__ = (function () {
     });
   }
 
-  function composeText(snapshot, indices, options) {
-    const separator = options && options.separator !== undefined ? text(options.separator) : "\n\n";
-    const byIndex = new Map((snapshot.comments || []).map((comment) => [comment.index, comment]));
-    return indices.map((index) => {
-      const comment = byIndex.get(index);
-      return text(comment && comment.text).trim();
-    }).filter(Boolean).join(separator).trim();
-  }
-
-  function reverseIndicesInPlace(note, indices) {
-    const selected = Array.from(new Set((Array.isArray(indices) ? indices : []).map((value) => Number(value))))
-      .filter((value) => Number.isFinite(value)).sort((a, b) => a - b);
-    if (selected.length < 2) return { changed: false, selectedIndices: selected };
-    const rawComments = note && Array.isArray(note.comments) ? note.comments : [];
-    const order = Array.from({ length: rawComments.length }, (_, index) => index);
-    for (let step = 0; step < selected.length; step += 1) {
-      const sourceToken = selected[selected.length - 1 - step];
-      const sourceIndex = order.indexOf(sourceToken);
-      const destinationIndex = selected[step];
-      if (sourceIndex < 0 || sourceIndex === destinationIndex) continue;
-      if (typeof note.moveComment === "function") note.moveComment(sourceIndex, destinationIndex, false);
-      else if (note.note && typeof note.note.moveComment === "function") note.note.moveComment(sourceIndex, destinationIndex);
-      else throw new Error("当前版本不支持反转评论排列");
-      const token = order.splice(sourceIndex, 1)[0];
-      order.splice(destinationIndex, 0, token);
-    }
-    return { changed: true, selectedIndices: selected };
-  }
-
   function runForNotes(notes, selector, operation) {
     const source = Array.isArray(notes) ? notes : [];
     const stats = { total: source.length, changed: 0, skipped: 0, failed: 0, errors: [], perNote: [] };
+    const normalized = normalizeSelector(selector);
     source.forEach((note) => {
       const noteId = text(note && note.noteId);
+      let matched = 0;
       try {
         const snapshot = __MN_COMMENT_DATA__.getNoteSnapshot(note);
-        const indices = resolveSelectionFromSnapshot(snapshot, selector).indices;
-        if (indices.length === 0) {
+        const { selected } = resolveSelectionFromSnapshot(snapshot, normalized);
+        matched = selected.length;
+        if (!matched) {
           stats.skipped += 1;
           stats.perNote.push({ noteId, status: "skipped", matched: 0 });
           return;
         }
-        const result = operation(note, snapshot, indices) || {};
+        const result = operation(note, snapshot, selected) || {};
         // A failed merge can still have replaced the source card. Preserve
         // its mapping before reporting failure so the next run uses that card.
         if (result.convertedNoteMap) stats.convertedNoteMap = Object.assign(stats.convertedNoteMap || {}, result.convertedNoteMap);
         if (result.actionCompleted === false) throw new Error(text(result.error || result.statusMessage || "操作失败"));
         if (result.changed !== false) stats.changed += 1;
         else stats.skipped += 1;
-        stats.perNote.push({ noteId, status: result.changed === false ? "skipped" : "changed", matched: indices.length });
+        stats.perNote.push({ noteId, status: result.changed === false ? "skipped" : "changed", matched });
       } catch (error) {
         stats.failed += 1;
         const diagnostic = { noteId, message: error && error.message ? error.message : String(error) };
@@ -197,26 +159,27 @@ var __MN_COMMENT_BATCH_EDITOR__ = (function () {
         }
         if (error && error.details !== undefined) diagnostic.details = error.details;
         stats.errors.push(diagnostic);
-        stats.perNote.push(Object.assign({ status: "failed", matched: 0 }, diagnostic));
+        stats.perNote.push(Object.assign({ status: "failed", matched }, diagnostic));
       }
     });
     return stats;
   }
 
   function mergeSelected(notes, selector, options) {
-    return runForNotes(notes, selector, (note, snapshot, indices) => {
-      const eligibleIndices = indices.filter((index) => {
-        const comment = (snapshot.comments || []).find((item) => item.index === index);
-        const capabilities = comment && comment.capabilities;
+    return runForNotes(notes, selector, (note, snapshot, selected) => {
+      const eligible = selected.filter((comment) => {
+        const capabilities = comment.capabilities;
         return capabilities && capabilities.canMergeText === true && capabilities.canCopyText === true;
       });
       const excerpt = snapshot.excerpt || {};
       const excerptSelected = selector && selector.includeExcerpt === true && excerpt.present === true &&
         excerpt.capabilities && excerpt.capabilities.canMergeText === true;
-      if (eligibleIndices.length + (excerptSelected ? 1 : 0) < 2) return { changed: false };
-      const commentText = composeText(snapshot, eligibleIndices, options);
+      if (eligible.length + (excerptSelected ? 1 : 0) < 2) return { changed: false };
+      const eligibleIndices = eligible.map(comment => comment.index);
+      const separator = options && options.separator !== undefined ? text(options.separator) : "\n\n";
+      const commentText = eligible.map(comment => text(comment.text).trim()).filter(Boolean).join(separator).trim();
       const finalText = excerptSelected && text(excerpt.text).trim()
-        ? `${text(excerpt.text).trim()}${options && options.separator !== undefined ? text(options.separator) : "\n\n"}${commentText}`.trim()
+        ? `${text(excerpt.text).trim()}${separator}${commentText}`.trim()
         : commentText;
       if (!finalText) return { changed: false };
       const destination = text(options && options.destination).toLowerCase() === "excerpt" ? "excerpt" : "comment";
@@ -229,42 +192,44 @@ var __MN_COMMENT_BATCH_EDITOR__ = (function () {
   }
 
   function convertHtml(notes, selector) {
-    return runForNotes(notes, selector, (note, snapshot, indices) => {
-      const htmlIndices = indices.filter((index) => {
-        const comment = (snapshot.comments || []).find((item) => item.index === index);
-        return comment && comment.capabilities && comment.capabilities.isHtml === true;
-      });
+    return runForNotes(notes, selector, (note, _snapshot, selected) => {
+      const htmlIndices = selected.filter(comment => comment.capabilities && comment.capabilities.isHtml === true)
+        .map(comment => comment.index);
       if (htmlIndices.length === 0) return { changed: false };
       const result = __MN_COMMENT_MUTATIONS__.convertHtmlCommentsToMarkdown(note.noteId, htmlIndices);
       const converted = result && result.stats ? Number(result.stats.convertedComments || 0) : 0;
-      if (result && result.stats && Number(result.stats.failed || 0) > 0) throw new Error("部分 HTML 评论转换失败");
+      if (result && result.stats && Number(result.stats.failed || 0) > 0) {
+        const error = new Error(result.statusMessage || `部分 HTML 评论转换失败，已转换 ${converted} 条`);
+        error.details = { convertedComments: converted, errors: result.stats.errors || [] };
+        throw error;
+      }
       return { changed: converted > 0 };
     });
   }
 
   function deleteSelected(notes, selector) {
-    return runForNotes(notes, selector, (note, _snapshot, indices) => {
-      __MN_COMMENT_MUTATIONS__.deleteContentSelection(note.noteId, { excerptSelected: false, commentIndices: indices });
+    return runForNotes(notes, selector, (note, _snapshot, selected) => {
+      __MN_COMMENT_MUTATIONS__.deleteContentSelection(note.noteId, { excerptSelected: false, commentIndices: selected.map(comment => comment.index) });
       return { changed: true };
     });
   }
 
   function reverseSelected(notes, selector) {
-    return runForNotes(notes, selector, (note, _snapshot, indices) => {
+    return runForNotes(notes, selector, (note, _snapshot, selected) => {
       if (typeof __MN_COMMENT_MUTATIONS__.reverseCommentIndices !== "function") throw new Error("当前版本不支持反转评论排列");
-      return __MN_COMMENT_MUTATIONS__.reverseCommentIndices(note.noteId, indices);
+      return __MN_COMMENT_MUTATIONS__.reverseCommentIndices(note.noteId, selected.map(comment => comment.index));
     });
   }
 
   function setSelectedCollapsed(notes, selector, collapsed) {
-    return runForNotes(notes, selector, (note, snapshot, indices) => {
+    return runForNotes(notes, selector, (note, snapshot, selected) => {
       if (!snapshot.commentFold || !snapshot.commentFold.supported) {
         const error = new Error(snapshot.commentFold && snapshot.commentFold.error || "当前版本暂不支持折叠或展开评论");
         error.code = snapshot.commentFold && snapshot.commentFold.code || "COMMENT_STATE_UNSUPPORTED";
         error.details = snapshot.commentFold && snapshot.commentFold.details;
         throw error;
       }
-      return __MN_COMMENT_MUTATIONS__.setCommentsCollapsed(note.noteId, indices, collapsed, snapshot.commentFold.revision);
+      return __MN_COMMENT_MUTATIONS__.setCommentsCollapsed(note.noteId, selected.map(comment => comment.index), collapsed, snapshot.commentFold.revision);
     });
   }
 
@@ -272,6 +237,7 @@ var __MN_COMMENT_BATCH_EDITOR__ = (function () {
     normalizeSelector,
     selectCommentIndices,
     previewSelection,
+    previewSnapshot,
     buildOverview,
     mergeSelected,
     convertHtml,

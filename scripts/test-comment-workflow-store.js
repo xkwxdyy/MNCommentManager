@@ -250,4 +250,24 @@ assert.throws(() => store.save({ name: "回读丢失动作", steps: [
 assert.strictEqual(writeAttempts, 1, "a write reporting true but dropping a step must not be retried or acknowledged");
 MockData.prototype.writeToFileAtomically = originalWrite;
 
+const pair = JSON.stringify({ version: 3, workflows: [saved, second] });
+// A successful native write can still lose a different workflow or its contents.
+for (const operation of ["save", "remove", "reorder"]) {
+  files.set(expectedPath, pair);
+  MockData.prototype.writeToFileAtomically = function (filePath) {
+    const document = JSON.parse(this.value);
+    document.workflows.find(item => item.id === second.id).name = "意外变更";
+    files.set(filePath, JSON.stringify(document));
+    return true;
+  };
+  const ids = store.list().map(item => item.id);
+  const mutate = {
+    save: () => store.save(saved),
+    remove: () => store.remove(saved.id),
+    reorder: () => store.reorder("single", ids.slice().reverse(), ids),
+  };
+  assert.throws(mutate[operation], /回读校验/);
+}
+MockData.prototype.writeToFileAtomically = originalWrite;
+
 console.log("comment workflow store tests passed");

@@ -12,19 +12,19 @@ var __MN_COMMENT_MOVE_MNCommentManagerAddon = (function () {
     return value;
   }
   function clearTimer(value) { if (value && typeof value.invalidate === "function") value.invalidate(); }
-  function read(addon, input) {
+  function read(addon, input, verifiedSnapshot) {
     const context = addon && addon.dynamicCommentContext;
     if (!context || !context.noteId || !same(addon.window, MNUtil.currentWindow)) throw new Error("当前卡片已变化，请重新打开移动菜单");
     if (input && (input.token !== context.token || input.noteId !== context.noteId)) throw new Error("当前卡片已变化，请重新打开移动菜单");
     const note = __MN_COMMENT_DATA__.getWrappedNoteById(context.noteId);
     if (!note || !note.noteId) throw new Error("卡片不存在，请重新选择");
-    const snapshot = __MN_COMMENT_DATA__.getNoteSnapshot(note);
+    const snapshot = verifiedSnapshot || __MN_COMMENT_DATA__.getNoteSnapshot(note);
     if (!snapshot || snapshot.error) throw new Error(snapshot && snapshot.error || "读取评论失败");
     const raw = note.comments || [];
     const order = snapshot.comments.map((comment, index) => [
       comment.originalType, comment.type, comment.text, comment.htmlText,
       comment.imageHash || comment.imageBase64, comment.drawingHash || comment.drawingPreviewDataURI,
-      comment.audioHash, comment.linkedNoteId, String(raw[index] && (raw[index].noteid || raw[index].noteId) || ""),
+      comment.audioHash, comment.linkedNoteId, comment.orderIdentity || "", String(raw[index] && (raw[index].noteid || raw[index].noteId) || ""),
     ]);
     return { context, note, snapshot, order, signature: JSON.stringify([snapshot.commentFold && snapshot.commentFold.revision || "", order]) };
   }
@@ -195,8 +195,11 @@ var __MN_COMMENT_MOVE_MNCommentManagerAddon = (function () {
     if (state.comments[source].capabilities && state.comments[source].capabilities.canMove === false) throw new Error("当前评论不能移动");
     const expected = current.order.slice();
     expected.splice(target, 0, expected.splice(source, 1)[0]);
-    const result = __MN_COMMENT_MUTATIONS__.moveComments(state.noteId, [source], target < source ? target : target + 1);
-    const after = read(addon, state);
+    const result = __MN_COMMENT_MUTATIONS__.moveComments(state.noteId, [source], target < source ? target : target + 1, {
+      expectedStructure: __MN_COMMENT_MODULE_RULES__.structureSignature(current.snapshot.comments),
+      expectedRevision: current.snapshot.commentFold?.revision || "",
+    });
+    const after = read(addon, state, result);
     if (JSON.stringify(after.order) !== JSON.stringify(expected)) { remove(addon); throw new Error("未能确认评论移动结果，请刷新后检查"); }
     if (undoing) {
       const reversed = state.history.pop(), previous = state.history[state.history.length - 1];

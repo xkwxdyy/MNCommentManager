@@ -66,11 +66,23 @@ assert.strictEqual(calls[0].id, "A");
 assert.strictEqual(calls[0].text, "plain\n\n**md**\n\n<b>html</b>");
 editor.convertHtml([note("A")], { types: ["html"] });
 assert.deepStrictEqual(calls.find((item) => item.kind === "html").indices, [2]);
+const broken = { index: 2, message: "保留不支持的富文本" };
+context.__MN_COMMENT_MUTATIONS__.convertHtmlCommentsToMarkdown = () => ({
+  stats: { convertedComments: 1, failed: 1, errors: [broken] }, statusMessage: "已转换 1 条，另一条仍保留",
+});
+snapshots.D = { noteId: "D", comments: [snapshots.A.comments[2], { ...snapshots.A.comments[2], index: 9 }] };
+const failedHtml = editor.convertHtml([note("D")], { types: ["html"], order: "reverse" });
+assert.strictEqual(failedHtml.failed, 1);
+assert.strictEqual(failedHtml.perNote[0].matched, 2);
+assert.match(failedHtml.errors[0].message, /已转换 1 条/);
+assert.strictEqual(failedHtml.errors[0].details.convertedComments, 1);
+assert.deepStrictEqual(failedHtml.errors[0].details.errors, [broken]);
 context.__MN_COMMENT_MUTATIONS__.mergeContentSelection = () => ({
   actionCompleted: false, error: "mapping failed", convertedNoteMap: { A: "A2" },
 });
 const partial = editor.mergeSelected([note("A")], {}, {});
 assert.strictEqual(partial.failed, 1);
+assert.strictEqual(partial.perNote[0].matched, 3, "mutation failure must retain the matched count");
 assert.strictEqual(JSON.stringify(partial.convertedNoteMap), '{"A":"A2"}', "partial failures must retain replacement IDs");
 snapshots.C = { noteId: "C", comments: [
   { index: 0, text: "plain", type: "textComment", capabilities: { hasText: true } },

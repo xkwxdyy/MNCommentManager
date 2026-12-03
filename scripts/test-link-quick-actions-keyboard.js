@@ -192,11 +192,11 @@ assert.ok(!locateSource.includes('locateLinkedNote(comment.linkedNoteId, "float"
 
 assert.ok(updateSource.includes('disabled={loading || !canComment(comment, "canUpdateLink")}'), "the existing update capability gate must remain");
 assert.ok(updateSource.includes("event.stopPropagation();"), "pointer click on update must remain isolated from card selection");
-assert.ok(updateSource.includes("updateLinkCommentFromClipboard(comment);"), "pointer click must keep the existing update path");
+assert.ok(updateSource.includes("execute(() => updateLinkCommentFromClipboard(comment));"), "pointer click must keep the existing update path");
 assert.ok(updateSource.includes('aria-label={`更新链接：${linkedDisplay.title}`}'), "update must keep its descriptive accessible name");
 
 assert.ok(source.includes('await runCommand("focusLinkedNote", { noteId, mode }, {'), "link navigation bridge command and payload must remain unchanged");
-assert.ok(source.includes('await runCommand("updateLinkCommentFromClipboard", {\n      noteId: snapshot.noteId,\n      commentIndex: comment.index,\n    }, { message: "链接已更新", keepSelection: true });'), "clipboard update bridge command, payload, and success message must remain unchanged");
+assert.ok(source.includes('await runCommand("updateLinkCommentFromClipboard", {\n      noteId: snapshot.noteId,\n      commentIndex: comment.index,\n      expectedSelection: structureSignature([comment]),\n    }, { expectedNoteId: snapshot.noteId, message: "链接已更新", keepSelection: true });'), "clipboard update must bind the request and response to the clicked row and card");
 assert.ok(source.includes('execute(() => locateLinkedNote(comment.linkedNoteId, "float"));'), "pointer long press must still use floating-window mode");
 assert.ok(source.includes("getLongPressDelay(event, LINK_FOCUS_LONG_PRESS_MS)"), "the existing link long-press timer must remain and preserve Apple Pencil timing");
 assert.ok(source.includes("const LINK_FOCUS_LONG_PRESS_MS = 520;"), "the 520ms link long-press threshold must remain unchanged");

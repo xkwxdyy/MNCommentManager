@@ -90,8 +90,9 @@ var __MN_QUICK_HANDWRITING_MNCommentManagerAddon = (function () {
         return { accepted: true };
       }
       if (command === "quickHandwritingFinished" && !session.opening) {
-        if (payload.saved === true) refresh();
-        release();
+        try {
+          if (payload.saved === true) refresh();
+        } finally { release(); }
         return { accepted: true };
       }
       return { accepted: false };

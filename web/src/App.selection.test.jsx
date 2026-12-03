@@ -220,3 +220,75 @@ describe("range and insertion selection modes", () => {
     expect(host.querySelector("#selection-actions-panel").getAttribute("aria-modal")).toBeNull();
   });
 });
+
+
+it("refreshes a rejected copy selection and keeps the replacement unselected", async () => {
+  await click(checkbox(0));
+  const replacement = { ...snapshot, comments: snapshot.comments.map((c, i) => i === 0 ? { ...c, text: "替换后的内容" } : c) };
+  MNBridge.send.mockClear();
+  MNBridge.send.mockRejectedValueOnce({ code: "COMMENT_CHANGED", message: "所选内容已变化，请重新选择后复制" })
+    .mockResolvedValueOnce(replacement);
+  await click(button("复制文本"));
+  expect(MNBridge.send.mock.calls.map(call => call[0])).toEqual(["copyContentText", "refreshCurrentNote"]);
+  expect(selectedIds()).toEqual([]);
+  expect(host.querySelector("#comment-0").textContent).toContain("替换后的内容");
+  expect(host.querySelector(".status-message").textContent).toContain("重新选择");
+});
+
+it("binds HTML conversion confirmation to each selected HTML source in card order", async () => {
+  const html = { ...snapshot.comments[0], type: "HtmlComment", conversionRevision: "displayed",
+    capabilities: { isHtml: true, isHtmlMarkup: true } };
+  const next = { ...snapshot, comments: [html, ...snapshot.comments.slice(1)] };
+  await act(async () => window.__MNCommentManagerNativeSync({ snapshot: next }));
+  await click(checkbox(2));
+  await click(checkbox(0));
+  await click(button("转为 Markdown"));
+  expect(host.querySelector('[role="dialog"]').textContent).toContain("1 条其他类型评论会跳过");
+  MNBridge.send.mockRejectedValueOnce({ code: "COMMENT_CHANGED", message: "所选 HTML 评论已变化" })
+    .mockResolvedValueOnce({ ...next, comments: [{ ...html, conversionRevision: "new" }, ...next.comments.slice(1)] });
+  await click(button("确认转换"));
+  expect(MNBridge.send).toHaveBeenCalledWith("convertHtmlCommentsToMarkdown", {
+    noteId: snapshot.noteId, indices: [0, 2], expectedSelection: ["displayed", null],
+  });
+  expect(MNBridge.send).toHaveBeenCalledWith("refreshCurrentNote");
+  expect(selectedIds()).toEqual([]);
+});
+
+it.each(["single", "selection"])("binds the %s long-press confirmation to the reverse-link preview", async (entry) => {
+  const target = "22222222-2222-2222-2222-222222222222";
+  const linked = { ...snapshot.comments[0], type: "linkComment", linkedNoteId: target,
+    text: "marginnote4app://note/" + target, capabilities: { canBidirectionalDelete: true } };
+  await act(async () => window.__MNCommentManagerNativeSync({ snapshot: { ...snapshot, comments: [linked] } }));
+  if (entry === "selection") await click(checkbox(0));
+  const trigger = entry === "single" ? host.querySelector('#comment-0 [aria-label="删除评论 #0"]') : host.querySelector(".delete-section button");
+  const hold = async () => {
+    vi.useFakeTimers();
+    try {
+      await act(async () => trigger.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true, pointerId: 1 })));
+      await act(async () => vi.advanceTimersByTimeAsync(600));
+    } finally { vi.useRealTimers(); }
+  };
+  MNBridge.send.mockResolvedValueOnce({ reverseCount: 0 });
+  await hold();
+  expect(button("确认双向删除")).toBeUndefined();
+  MNBridge.send.mockResolvedValueOnce({ reverseCount: 1, signature: "native-preview" });
+  await hold();
+  expect(host.querySelector('[role="dialog"]').textContent).toContain("1 条反向链接");
+  const [, request] = MNBridge.send.mock.calls.at(-1);
+  expect(typeof request.expectedSelection).toBe("string");
+  await click(button("确认双向删除"));
+  expect(MNBridge.send).toHaveBeenCalledWith("deleteBidirectionalLinks", { ...request, expectedSignature: "native-preview" });
+});
+
+it('keeps the selected comment and panel usable after a runtime error', async () => {
+  await click(checkbox(2));
+  const content = host.querySelector('#comment-2');
+  const event = new Event('unhandledrejection');
+  Object.defineProperty(event, 'reason', { value: new Error('链接请求已过期') });
+  await act(async () => window.dispatchEvent(event));
+  expect(host.querySelector('.status-message').textContent).toContain('链接请求已过期');
+  expect(host.querySelector('#comment-2')).toBe(content);
+  expect(selectedIds()).toEqual(['comment-2']);
+  await click(checkbox(2));
+  expect(selectedIds()).toEqual([]);
+});

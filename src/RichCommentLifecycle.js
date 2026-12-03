@@ -33,6 +33,9 @@ var __MN_RICH_COMMENTS_MNCommentManagerAddon__ = (function () {
       typeof v.collapsed === 'boolean'
     );
   }
+  function hasFoldMetadata(comment) {
+    return comment && typeof comment === 'object' && ('mnCommentId' in comment || 'mnCommentDisplay' in comment);
+  }
   function note(id) {
     if (typeof id !== 'string' || !id) fail('没有读取到当前卡片，请重新打开评论管理器');
     const wrapped = __MN_COMMENT_DATA__.getWrappedNoteById(id);
@@ -46,7 +49,8 @@ var __MN_RICH_COMMENTS_MNCommentManagerAddon__ = (function () {
         .sort()
         .map((k) => [k, k === 'rtf' && c[k] ? String(c[k].base64Encoding()) : c[k]]),
     );
-  const fingerprint = (n) => JSON.stringify(rows(n).map(stable));
+  const fingerprintRows = comments => JSON.stringify(comments.map(stable));
+  const fingerprint = n => fingerprintRows(rows(n));
   const metadata = (c) => ({
     author: c.author == null ? '' : String(c.author),
     field: c.field == null ? null : String(c.field),
@@ -124,12 +128,12 @@ var __MN_RICH_COMMENTS_MNCommentManagerAddon__ = (function () {
     )
       fail('当前环境无法提供整批撤销');
   }
-  function access(noteOrRaw, c, commentIndex) {
+  function access(noteOrRaw, c, commentIndex, foldState, richFormat, editSourceText = false) {
     const raw = noteOrRaw && noteOrRaw.note ? noteOrRaw.note : noteOrRaw;
     try {
       if (!c || !['HtmlNote', 'TextNote'].includes(c.type))
         fail('图片、音频和链接评论暂不支持此操作');
-      const rich = c.type === 'HtmlNote' ? __MN_COMMENT_RICH_FORMAT__.describe(c) : null;
+      const rich = c.type === 'HtmlNote' ? richFormat || __MN_COMMENT_RICH_FORMAT__.describe(c) : null;
       if (rich && !rich.supported) fail(rich.reason);
       if ((c.type === 'HtmlNote' && c.markdown === true) || (c.type === 'TextNote' && c.rtf))
         fail('该评论包含额外的格式信息，暂不支持修改');
@@ -148,12 +152,11 @@ var __MN_RICH_COMMENTS_MNCommentManagerAddon__ = (function () {
         ) {
           fail('该评论包含折叠设置或其他附加信息，暂不支持修改');
         }
-        const fold = foldHost(noteOrRaw);
+        const fold = foldState || foldHost(noteOrRaw);
         if (!fold.supported) {
           fail('该评论包含折叠设置或其他附加信息，暂不支持修改');
         }
-        const list = Array.from((raw && raw.comments) || []);
-        const idx = Number.isSafeInteger(commentIndex) ? commentIndex : list.indexOf(c);
+        const idx = Number.isSafeInteger(commentIndex) ? commentIndex : Array.from((raw && raw.comments) || []).indexOf(c);
         const foldItem = idx >= 0 ? fold.comments[idx] : null;
         const ownerNoteId = String(
           (noteOrRaw && noteOrRaw.noteId) || (raw && raw.noteId) || '',
@@ -165,17 +168,17 @@ var __MN_RICH_COMMENTS_MNCommentManagerAddon__ = (function () {
           fail('跨卡片引用的折叠评论暂不支持直接修改');
         }
       }
-      if (metadata(c).author) fail('该评论包含作者信息，当前版本无法在修改时完整保留');
+      if (!editSourceText && metadata(c).author) fail('该评论包含作者信息，当前版本无法在修改时完整保留');
       if (c.field != null && typeof raw.setCommentField !== 'function')
         fail('当前版本无法保留该评论的字段信息');
-      if (typeof c.text !== 'string' || !c.text.trim()) fail('评论没有可编辑的正文');
-      if (c.text.length > 50000) fail('评论内容过长，暂不支持此操作');
+      if (typeof c.text !== 'string' || (!editSourceText && !c.text.trim())) fail('评论没有可编辑的正文');
+      if (!editSourceText && c.text.length > 50000) fail('评论内容过长，暂不支持此操作');
       if (c.type === 'TextNote') {
         const restore = c.markdown === true ? 'appendMarkdownComment' : 'appendTextComment';
         if (typeof raw[restore] !== 'function') fail('当前版本无法在撤销时恢复原评论类型');
       }
       let text = c.text;
-      if (c.type === 'TextNote' && c.markdown === true) {
+      if (!editSourceText && c.type === 'TextNote' && c.markdown === true) {
         const converted = __MN_COMMENT_MARKDOWN_MNCommentManagerAddon__.markdownToText(c.text);
         if (!converted.supported) fail(converted.reason);
         text = converted.text;
@@ -185,9 +188,9 @@ var __MN_RICH_COMMENTS_MNCommentManagerAddon__ = (function () {
       return { supported: false, reason: error.message || String(error), style: null };
     }
   }
-  function collapsedOf(n, c, index) {
+  function collapsedOf(n, c, index, foldState) {
     if (c && validFoldDisplay(c.mnCommentDisplay)) return c.mnCommentDisplay.collapsed === true;
-    const fold = n ? foldHost(n.wrapped) : { supported: false };
+    const fold = foldState || (n ? foldHost(n.wrapped) : { supported: false });
     return !!(
       fold.supported &&
       Number.isSafeInteger(index) &&
@@ -195,21 +198,22 @@ var __MN_RICH_COMMENTS_MNCommentManagerAddon__ = (function () {
       fold.comments[index].collapsed === true
     );
   }
-  function descriptor(c, n, index) {
+  function descriptor(c, n, index, foldState) {
     return {
       type: c.type,
       text: c.text,
       markdown: c.markdown === true,
       ...metadata(c),
-      collapsed: collapsedOf(n, c, index),
+      collapsed: collapsedOf(n, c, index, foldState),
       style: c.type === 'HtmlNote' ? __MN_COMMENT_RICH_FORMAT__.describe(c).style : null,
       body: c.type === 'HtmlNote' ? __MN_COMMENT_RICH_FORMAT__.bodyKey(c) : null,
     };
   }
   function semantic(n) {
+    const fold = foldHost(n.wrapped);
     return JSON.stringify(
       rows(n).map((c, idx) =>
-        access(n.wrapped, c, idx).supported ? JSON.stringify(descriptor(c, n, idx)) : stable(c),
+        access(n.wrapped, c, idx, fold).supported ? JSON.stringify(descriptor(c, n, idx, fold)) : stable(c),
       ),
     );
   }
@@ -232,9 +236,9 @@ var __MN_RICH_COMMENTS_MNCommentManagerAddon__ = (function () {
       fail('评论内容或顺序已变化，当前输入尚未保存；请重新打开评论后再操作');
     return { p, n };
   }
-  function source(n, index) {
+  function source(n, index, comments = rows(n)) {
     if (!Number.isSafeInteger(index) || index < 0) fail('源评论位置无效');
-    const c = rows(n)[index],
+    const c = comments[index],
       format = __MN_COMMENT_RICH_FORMAT__.describe(c);
     if (!format.supported) fail(format.reason);
     return {
@@ -261,15 +265,18 @@ var __MN_RICH_COMMENTS_MNCommentManagerAddon__ = (function () {
   function previewFormat(payload, mode) {
     const n = note(payload.noteId);
     requireHost(n);
-    const from = mode === 'brush' ? source(n, payload.sourceIndex) : clipboard && clone(clipboard);
+    const comments = rows(n);
+    const original = fingerprintRows(comments);
+    const from = mode === 'brush' ? source(n, payload.sourceIndex, comments) : clipboard && clone(clipboard);
     if (!from) fail('请先复制一条富文本评论的格式');
     const includeConvertible = mode !== 'brush' || payload.includeConvertible === true;
-    const targets = rows(n).flatMap((c, index) => {
+    const fold = comments.some(hasFoldMetadata) ? foldHost(n.wrapped) : undefined;
+    const targets = comments.flatMap((c, index) => {
       if (mode === 'brush' && index === payload.sourceIndex) return [];
       if (mode === 'brush' && !includeConvertible && c.type !== 'HtmlNote') return [];
       if (mode === 'brush' && includeConvertible && !['HtmlNote', 'TextNote'].includes(c.type))
         return [];
-      const a = access(n.wrapped, c, index);
+      const a = access(n.wrapped, c, index, fold);
       const kind =
         c.type === 'HtmlNote'
           ? 'html'
@@ -293,7 +300,7 @@ var __MN_RICH_COMMENTS_MNCommentManagerAddon__ = (function () {
     if (
       payload.targetIndex !== undefined &&
       payload.expectedText !== undefined &&
-      rows(n)[payload.targetIndex]?.text !== payload.expectedText
+      comments[payload.targetIndex]?.text !== payload.expectedText
     )
       fail('目标评论已变化，请刷新后重新选择');
     const requestedIndices = Array.isArray(payload.selectedIndices)
@@ -301,18 +308,13 @@ var __MN_RICH_COMMENTS_MNCommentManagerAddon__ = (function () {
       : Number.isSafeInteger(payload.targetIndex)
         ? [payload.targetIndex]
         : [];
-    const selectedIndices = Array.from(
-      new Set(
-        requestedIndices.filter(
-          (idx) => Number.isSafeInteger(idx) && targets.some((t) => t.index === idx && t.eligible),
-        ),
-      ),
-    );
+    const eligibleIndices = new Set(targets.filter(target => target.eligible).map(target => target.index));
+    const selectedIndices = Array.from(new Set(requestedIndices.filter(idx => eligibleIndices.has(idx))));
     const token = put({
       kind: 'format',
       mode,
       noteId: n.id,
-      fingerprint: fingerprint(n),
+      fingerprint: original,
       source: from,
       targets,
     });
@@ -328,6 +330,8 @@ var __MN_RICH_COMMENTS_MNCommentManagerAddon__ = (function () {
   function draft(payload) {
     const n = note(payload.noteId);
     requireHost(n);
+    const comments = rows(n);
+    const original = fingerprintRows(comments);
     const index = payload.index == null ? null : payload.index;
     const requestedMode = ['rich', 'text', 'markdown'].includes(payload.initialMode)
       ? payload.initialMode
@@ -336,7 +340,7 @@ var __MN_RICH_COMMENTS_MNCommentManagerAddon__ = (function () {
       a = null;
     if (index !== null) {
       if (!Number.isSafeInteger(index) || index < 0) fail('评论位置无效');
-      c = rows(n)[index];
+      c = comments[index];
       a = access(n.wrapped, c, index);
       if (!a.supported || !['HtmlNote', 'TextNote'].includes(c.type))
         fail(a.reason || '请选择一条可编辑的评论');
@@ -351,7 +355,7 @@ var __MN_RICH_COMMENTS_MNCommentManagerAddon__ = (function () {
         ? a.text
         : c.text
       : '';
-    const token = put({ kind: 'edit', noteId: n.id, index, fingerprint: fingerprint(n) });
+    const token = put({ kind: 'edit', noteId: n.id, index, fingerprint: original });
     const preferred = a && a.style ? null : clipboard ? null : readPreferredStyle();
     const styleSource =
       a && a.style ? 'comment' : clipboard ? 'clipboard' : preferred ? 'recent' : 'default';
@@ -425,7 +429,18 @@ var __MN_RICH_COMMENTS_MNCommentManagerAddon__ = (function () {
     }
     return c;
   }
-  function replace(n, index, value) {
+  function moveReplacement(n, from, to, length) {
+    if (typeof n.raw.sortCommentsByNewIndices === 'function') {
+      const order = Array.from({ length }, (_, i) => i);
+      order.splice(to, 0, order.splice(from, 1)[0]);
+      const destinations = new Array(length);
+      order.forEach((original, destination) => { destinations[original] = destination; });
+      n.raw.sortCommentsByNewIndices(destinations);
+    } else {
+      n.wrapped.moveComment(from, to, false);
+    }
+  }
+  function replace(n, index, value, stageFold = false) {
     const before = rows(n),
       count = before.length;
     try {
@@ -441,11 +456,10 @@ var __MN_RICH_COMMENTS_MNCommentManagerAddon__ = (function () {
         if (fingerprint(n) !== JSON.stringify(before.map(stable)))
           fail('正文校验未完成，原评论已保留');
       }
-      const c = append(n, value),
-        expected = stable(c);
-      n.raw.sortCommentsByNewIndices(
-        Array.from({ length: count + 1 }, (_, i) => (i === count ? index : i >= index ? i + 1 : i)),
-      );
+      append(n, value);
+      if (stageFold && value.collapsed) restoreCollapsedIndices(n, [count]);
+      const expected = stable(rows(n)[count]);
+      moveReplacement(n, count, index, count + 1);
       if (
         stable(rows(n)[index]) !== expected ||
         JSON.stringify(
@@ -471,11 +485,7 @@ var __MN_RICH_COMMENTS_MNCommentManagerAddon__ = (function () {
           JSON.stringify(list.filter((_, i) => i !== index).map(stable)) ===
             JSON.stringify(before.map(stable))
         ) {
-          n.raw.sortCommentsByNewIndices(
-            Array.from({ length: count + 1 }, (_, i) =>
-              i === index ? count : i > index ? i - 1 : i,
-            ),
-          );
+          moveReplacement(n, index, count, count + 1);
           list = rows(n);
         }
         if (JSON.stringify(list.slice(0, count).map(stable)) === JSON.stringify(before.map(stable)))
@@ -489,9 +499,8 @@ var __MN_RICH_COMMENTS_MNCommentManagerAddon__ = (function () {
     if (!unique.length) return;
     const foldNow = foldHost(n.wrapped);
     if (!foldNow.supported) fail('无法恢复评论的折叠状态');
-    const toCollapse = unique.filter(
-      (i) => foldNow.comments[i] && foldNow.comments[i].collapsed !== true,
-    );
+    if (unique.some(i => !foldNow.comments[i])) fail('折叠状态缺少目标评论，无法确认恢复结果');
+    const toCollapse = unique.filter(i => foldNow.comments[i].collapsed !== true);
     if (!toCollapse.length) return;
     __MN_COMMENT_FOLD_STATE_MNCommentManagerAddon.setCollapsed(
       n.wrapped,
@@ -500,7 +509,34 @@ var __MN_RICH_COMMENTS_MNCommentManagerAddon__ = (function () {
       foldNow.revision,
     );
   }
-  function mutate(n, changes, label) {
+  function rewriteTextComment(wrapped, index, text, markdown) {
+    const n = { wrapped, raw: wrapped.note || wrapped };
+    const original = rows(n)[index];
+    const fold = foldHost(wrapped);
+    const eligibility = access(wrapped, original, index, fold, null, true);
+    if (!eligibility.supported) fail(eligibility.reason);
+    if (typeof n.raw.sortCommentsByNewIndices !== 'function' && typeof wrapped.moveComment !== 'function') fail('当前版本无法核对评论替换顺序');
+    const before = descriptor(original, n, index, fold);
+    // Fold and field writes target the staged row while the original is still present.
+    replace(n, index, { ...before, text, markdown: markdown === undefined ? before.markdown : markdown }, true);
+  }
+  function removeCheckedComment(wrapped, index) {
+    const n = { wrapped, raw: wrapped.note || wrapped };
+    const before = rows(n);
+    if (!before[index]) fail('待删除的评论已变化');
+    before.splice(index, 1);
+    const expected = fingerprintRows(before);
+    n.raw.removeCommentByIndex(index);
+    if (fingerprint(n) !== expected) fail('评论删除未通过回读校验');
+  }
+  function removeLast(n, index) {
+    const before = rows(n);
+    if (index !== before.length - 1) fail('评论位置已变化，无法撤销此次添加');
+    const expected = JSON.stringify(before.slice(0, -1).map(stable));
+    n.raw.removeCommentByIndex(index);
+    if (fingerprint(n) !== expected) fail('未能确认新增评论已正确移除');
+  }
+  function mutate(n, changes, label, expectedSemantic) {
     const before = fingerprint(n),
       beforeSemantic = semantic(n),
       completed = [],
@@ -512,8 +548,7 @@ var __MN_RICH_COMMENTS_MNCommentManagerAddon__ = (function () {
           const index = change.index === null ? rows(n).length : change.index;
           const old = change.index === null ? null : descriptor(rows(n)[index], n, index);
           if (change.value === null) {
-            if (index !== rows(n).length - 1) fail('评论位置已变化，无法撤销此次添加');
-            n.raw.removeCommentByIndex(index);
+            removeLast(n, index);
           } else {
             const wantCollapsed =
               change.value.collapsed !== undefined
@@ -527,6 +562,8 @@ var __MN_RICH_COMMENTS_MNCommentManagerAddon__ = (function () {
         if (typeof Database !== 'undefined') Database.sharedInstance().savedb();
       });
       restoreCollapsedIndices(n, collapsedTargets);
+      if (expectedSemantic !== undefined && semantic(n) !== expectedSemantic)
+        fail('撤销后的评论未通过校验，请核对正文与格式');
     } catch (error) {
       if (fingerprint(n) !== before) {
         try {
@@ -539,7 +576,7 @@ var __MN_RICH_COMMENTS_MNCommentManagerAddon__ = (function () {
                 .slice()
                 .reverse()
                 .forEach((c) => {
-                  if (c.value === null) n.raw.removeCommentByIndex(c.index);
+                  if (c.value === null) removeLast(n, c.index);
                   else {
                     replace(n, c.removed ? null : c.index, c.value);
                     if (c.value.collapsed) recoveryCollapsed.push(c.index);
@@ -553,7 +590,9 @@ var __MN_RICH_COMMENTS_MNCommentManagerAddon__ = (function () {
           fail('操作未完成，自动恢复未通过校验；请停止编辑并从版本记录恢复');
         }
       }
-      fail('操作未完成，原评论已保留：' + (error.message || String(error)));
+      const restored = new Error('操作未完成，原评论已保留：' + (error.message || String(error)));
+      restored.restoredFingerprint = fingerprint(n);
+      throw restored;
     } finally {
       try {
         if (typeof n.wrapped.refresh === 'function') n.wrapped.refresh();
@@ -603,10 +642,13 @@ var __MN_RICH_COMMENTS_MNCommentManagerAddon__ = (function () {
       fail('请选择有效且不重复的目标评论');
     const nextStyle = style(p.source.style),
       changes = [];
+    const targets = new Map(p.targets.map(target => [target.index, target]));
+    const comments = rows(n);
+    const fold = indices.some(i => hasFoldMetadata(comments[i])) ? foldHost(n.wrapped) : undefined;
     for (const index of indices) {
-      const t = p.targets.find((t) => t.index === index),
-        old = rows(n)[index],
-        a = access(n.wrapped, old, index);
+      const t = targets.get(index),
+        old = comments[index],
+        a = access(n.wrapped, old, index, fold);
       if (!t || !t.eligible || !a.supported) fail(a.reason || '所选评论暂不支持此操作');
       if (old.type !== 'HtmlNote' || JSON.stringify(a.style) !== JSON.stringify(nextStyle))
         changes.push({
@@ -713,11 +755,15 @@ var __MN_RICH_COMMENTS_MNCommentManagerAddon__ = (function () {
     if (!ticket || ticket.token !== payload.token) fail('请先撤销较新的评论修改');
     if (fingerprint(n) !== ticket.expected)
       fail('评论已被继续编辑，无法撤销该操作；后续修改已保留');
-    mutate(n, ticket.changes.slice().reverse(), '撤销' + ticket.label);
-    if (semantic(n) !== ticket.beforeSemantic) fail('撤销后的评论未通过校验，请核对正文与格式');
+    try {
+      mutate(n, ticket.changes.slice().reverse(), '撤销' + ticket.label, ticket.beforeSemantic);
+    } catch (error) {
+      if (error.restoredFingerprint) ticket.expected = error.restoredFingerprint;
+      throw error;
+    }
     history.pop();
     const previous = history[history.length - 1];
-    if (previous && previous.afterSemantic === semantic(n)) previous.expected = fingerprint(n);
+    if (previous && previous.afterSemantic === ticket.beforeSemantic) previous.expected = fingerprint(n);
     return {
       snapshot: __MN_COMMENT_DATA__.getNoteSnapshot(n.wrapped),
       statusMessage: '已撤销' + ticket.label,
@@ -737,6 +783,8 @@ var __MN_RICH_COMMENTS_MNCommentManagerAddon__ = (function () {
   }
   return {
     access,
+    rewriteTextComment,
+    removeCheckedComment,
     copyFormat,
     previewFormat,
     draft,

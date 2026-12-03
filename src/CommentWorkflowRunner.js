@@ -62,6 +62,8 @@ var __MN_COMMENT_WORKFLOW_RUNNER__ = (function () {
           if (typeof mutation !== "function") throw new Error(`内置动作不可用: ${definition.id}`);
           const opts = options && typeof options === "object" ? Object.assign({}, options) : {};
           if (context && context.mode === "single") opts.allowSingle = true;
+          const plan = context?.confirmedPlans?.find(item => item.id === definition.id);
+          if (plan) opts.expectedSignature = plan.preview.signature;
           return mutation(context && Array.isArray(context.notes) ? context.notes : [], opts);
         },
       });
@@ -134,7 +136,7 @@ var __MN_COMMENT_WORKFLOW_RUNNER__ = (function () {
       input: "notes",
       dangerous: true,
       run(context) {
-        return __MN_COMMENT_MUTATIONS__.convertNotesToNoExcerptForNotes(context.notes);
+        return __MN_COMMENT_MUTATIONS__.convertNotesToNoExcerptForNotes(context.notes, { allowSingle: context.mode === "single" });
       },
     });
     [true, false].forEach((collapsed) => {
@@ -259,13 +261,14 @@ var __MN_COMMENT_WORKFLOW_RUNNER__ = (function () {
   function isLiveBatchContext(context) {
     const live = context && context.addon && context.addon.batchCommentContext;
     return !!(live && String(live.token || "") === String(context.token || "") &&
-      Array.isArray(live.notes) && live.notes.length > 1);
+      Array.isArray(live.notes) && live.notes.length === context.noteIds.length &&
+      live.notes.every((note, index) => text(note && note.noteId).trim() === context.noteIds[index]));
   }
 
   function isLiveSingleContext(context) {
     const live = context && context.addon && context.addon.dynamicCommentContext;
     return !!(live && String(live.token || "") === String(context.token || "") &&
-      String(live.noteId || "") === String(context.noteId || "") && live.note);
+      String(live.noteId || "") === String(context.noteId || "") && text(live.note && live.note.noteId).trim() === context.noteId);
   }
 
   function isLiveContext(context) {
@@ -342,7 +345,10 @@ var __MN_COMMENT_WORKFLOW_RUNNER__ = (function () {
   }
 
   async function confirmWorkflow(workflow, context) {
-    if (!workflowDanger(workflow) || typeof MNUtil === "undefined" || !MNUtil || typeof MNUtil.confirm !== "function") return true;
+    if (!workflowDanger(workflow)) return true;
+    if (typeof MNUtil === "undefined" || !MNUtil || typeof MNUtil.confirm !== "function") {
+      throw new Error("无法显示工作流确认窗口，请检查 MN Utils 后重试");
+    }
     const labels = (workflow.steps || []).map((step) => {
       if (step && String(step.kind || "action").toLowerCase() === "select") return "选择评论集合";
       const action = __MN_COMMENT_WORKFLOW_REGISTRY__.getAction(step.actionId);
@@ -356,18 +362,32 @@ var __MN_COMMENT_WORKFLOW_RUNNER__ = (function () {
       context.cleanupPreviewSignatures[index] = preview.signature;
       return `失效链接预览：${preview.affectedCards} 张卡片，卡片链接 ${preview.removableCardLinks} 条，Markdown 行内链接 ${preview.removableMarkdownLinks} 条。`;
     }).filter(Boolean);
+    const actionIds = workflow.steps.map(step => step.kind === "select" ? "" : step.actionId);
+    context.confirmedPlans = [];
+    const impactLines = [];
+    for (const [id, previewMethod] of [["clearAllTitles", "previewTitleClearForNotes"], ["keepFirstContent", "previewKeepFirstForNotes"]]) {
+      const last = actionIds.lastIndexOf(id);
+      if (last < 0) continue;
+      const read = opts => __MN_COMMENT_MUTATIONS__[previewMethod](context.notes, { allowSingle: context.mode === "single", ...opts });
+      const preview = read();
+      context.confirmedPlans.push({ id, last, read, preview });
+      impactLines.push(id === "clearAllTitles"
+        ? `当前有标题 ${preview.titledCards} 张，空标题 ${preview.blankTitleCards} 张。`
+        : `按当前内容保留首条，预计删除 ${preview.removableComments} 条评论。`);
+    }
     const message = [
       `将对 ${context.notes.length} 张卡片执行 ${workflow.steps.length} 个步骤。`,
       "",
       labels.map((label, index) => `${index + 1}. ${label}`).join("\n"),
       cleanups.length ? `\n${cleanups.join("\n")}\n此前步骤可能改变实际清理范围。` : "",
+      ...impactLines,
       "",
       (workflow.steps || []).some((step) => {
         const action = __MN_COMMENT_WORKFLOW_REGISTRY__.getAction(step.actionId);
         return action && action.managesUndo;
       }) ? "操作会修改所选卡片。完成后可以在 MarginNote 中撤销；包含折叠或展开的工作流可能需要分次撤销。" : "操作会修改所选卡片。完成后可以在 MarginNote 中撤销。",
     ].join("\n");
-    return !!(await MNUtil.confirm("确认执行工作流？", message, ["取消", "确认执行"]));
+    return (await MNUtil.confirm("确认执行工作流？", message, ["取消", "确认执行"])) === true;
   }
 
   function executeSync(workflow, context, actions) {
@@ -381,6 +401,11 @@ var __MN_COMMENT_WORKFLOW_RUNNER__ = (function () {
           if (!isLiveContext(context)) throw new Error(context.mode === "single"
             ? "单卡上下文已关闭或发生变化，请重新打开菜单"
             : "多卡上下文已关闭或发生变化，请重新选择卡片");
+          if (index === start) {
+            for (const plan of context.confirmedPlans || []) {
+              if (index <= plan.last && action.id !== plan.id) plan.read({ expectedSignature: plan.preview.signature });
+            }
+          }
           if (action.kind === "select") {
             context.selector = action.selector;
             context.selection = context.notes.map((note) => ({
@@ -416,6 +441,10 @@ var __MN_COMMENT_WORKFLOW_RUNNER__ = (function () {
           if (result && Number(result.failed || 0) > 0) {
             failedStep = { index, actionId: action.id, title: action.title, result };
             break;
+          }
+          // Earlier steps may intentionally replace cards or change their contents.
+          for (const plan of context.confirmedPlans || []) {
+            if (index < plan.last) plan.preview = plan.read();
           }
         } catch (error) {
           const message = error && error.message ? error.message : String(error);

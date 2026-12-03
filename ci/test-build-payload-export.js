@@ -29,6 +29,18 @@ function rejects(directory, pattern) {
 }
 
 try {
+  const occupied = path.join(temporary, "existing-web-output");
+  fs.mkdirSync(occupied);
+  const sentinel = path.join(occupied, "user-file.txt");
+  fs.writeFileSync(sentinel, "keep");
+  const webBuild = spawnSync(process.execPath, ["scripts/web-build.js"], {
+    cwd: root, env: { ...process.env, ADDON_WEB_OUTPUT_DIR: occupied }, encoding: "utf8",
+  });
+  assert.ifError(webBuild.error);
+  assert.notStrictEqual(webBuild.status, 0);
+  assert.match(webBuild.stderr, /EEXIST/);
+  assert.strictEqual(fs.readFileSync(sentinel, "utf8"), "keep");
+
   // Existing directories, files and even dangling symlinks cannot be replaced.
   for (const type of ["directory", "file", "symlink"]) {
     const directory = fixture(type);

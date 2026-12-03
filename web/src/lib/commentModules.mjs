@@ -49,6 +49,7 @@ function heading(comment, profile) {
 export function buildModules(comments, profile) {
   const roots = [], flat = [], stack = [];
   const titleIds = new Set();
+  const movesById = new Map(), lastSibling = new Map();
   let loose = null;
   const endAt = position => { while (stack.length) stack.pop().end = position; };
   for (let i = 0; i < comments.length; i++) {
@@ -65,6 +66,11 @@ export function buildModules(comments, profile) {
       if (loose) { loose.end = i; loose = null; }
       const parent = stack[stack.length - 1] || null;
       const node = { id: `module-${comment.index}`, titleId: comment.index, title: marker.title, rank: marker.rank, start: i, end: comments.length, parentId: parent?.id || null, children: [], items: [], depth: parent ? parent.depth + 1 : 0 };
+      const group = `${node.parentId || ''}:${node.rank}`;
+      const up = lastSibling.get(group);
+      movesById.set(node.id, { node, up, down: null });
+      if (up) movesById.get(up.id).down = node;
+      lastSibling.set(group, node);
       (parent ? parent.children : roots).push(node);
       flat.push(node); stack.push(node); titleIds.add(comment.index);
     } else {
@@ -80,7 +86,7 @@ export function buildModules(comments, profile) {
     }
   }
   endAt(comments.length);
-  return { roots, flat, titleIds };
+  return { roots, flat, titleIds, movesById };
 }
 
 export function moduleIds(node, comments, titleIds, includeTitle = true) {
@@ -118,7 +124,7 @@ export function validateSettings(value) {
     if (!p || typeof p.id !== 'string' || !/^[\w-]{1,80}$/.test(p.id) || ids.has(p.id) || typeof p.name !== 'string' || !p.name.trim() || p.name.length > 80 ||
         !['html', 'markdown', 'nested', 'text'].includes(p.mode) || !['all', 'exact', 'prefix', 'contains'].includes(p.match) ||
         typeof p.value !== 'string' || p.value.length > 2000 || (p.match !== 'all' && !p.value.trim()) || !Array.isArray(p.levels) || !p.levels.length ||
-        p.levels.some(n => !Number.isInteger(n) || n < 1 || n > 6) || new Set(p.levels).size !== p.levels.length) throw new Error('模块划分方案无效');
+        p.levels.some(n => !Number.isInteger(n) || n < 1 || n > 6) || new Set(p.levels).size !== p.levels.length) throw new Error(p && typeof p.name === 'string' && p.name.trim() ? '模块划分方案无效：' + p.name.trim() : '模块划分方案无效');
     ids.add(p.id);
     return { id: p.id, name: p.name.trim(), mode: p.mode, match: p.match, value: p.value, levels: p.levels.slice() };
   });
@@ -132,26 +138,43 @@ export function validateSettings(value) {
   return { version: 1, revision: value.revision, profiles, defaultProfileId: value.defaultProfileId, includeTitle: value.includeTitle, cardOverrides };
 }
 
-export function structureSignature(comments) {
-  // Two independent accumulators guard stale index-based operations without transporting comment contents.
-  const source = JSON.stringify(comments.map(c => [c.index, c.type, c.text || '', c.htmlText || '', c.imageHash || '', c.audioHash || '', c.drawingHash || '', c.linkedNoteId || '']));
+function orderDigest(source) {
   let a = 2166136261, b = 5381;
   for (let i = 0; i < source.length; i++) { a = Math.imul(a ^ source.charCodeAt(i), 16777619); b = Math.imul(b, 33) ^ source.charCodeAt(i); }
-  return `${comments.length}:${a >>> 0}:${b >>> 0}`;
+  return `${a >>> 0}:${b >>> 0}`;
+}
+
+export function structureSignature(comments) {
+  const rows = comments.map(c => [c.index, c.type, c.text || '', c.htmlText || '', c.imageHash || c.imageBase64 || '',
+    c.audioHash || '', c.drawingHash || '', c.linkedNoteId || '', c.orderIdentity || '']);
+  return `${comments.length}:${orderDigest(JSON.stringify(rows))}`;
+}
+
+export function excerptMoveSignature(excerpt) {
+  return orderDigest(JSON.stringify([!!excerpt?.present, excerpt?.type || '', excerpt?.text || '',
+    !!excerpt?.textMarkdown, excerpt?.mediaHash || excerpt?.imageBase64 || '']));
 }
 
 export function moduleMovePlan(tree, comments, nodeId, direction) {
-  const node = tree.flat.find(n => n.id === nodeId);
-  if (!node || node.titleId === null || !['up', 'down'].includes(direction)) throw new Error('模块移动参数无效');
-  const siblings = tree.flat.filter(n => n.parentId === node.parentId && n.rank === node.rank && n.titleId !== null);
-  const other = siblings[siblings.indexOf(node) + (direction === 'up' ? -1 : 1)];
+  const move = tree.movesById.get(nodeId);
+  if (!move || !['up', 'down'].includes(direction)) throw new Error('模块移动参数无效');
+  const other = move[direction];
   if (!other) throw new Error('模块已经位于同级边界');
-  return { indices: moduleIds(node, comments, tree.titleIds, true), targetIndex: direction === 'up' ? other.start : other.end };
+  return { indices: moduleIds(move.node, comments, tree.titleIds, true), targetIndex: direction === 'up' ? other.start : other.end };
+}
+
+export function bodyMoveTargets(tree, comments, indices) {
+  if (!Array.isArray(indices) || !indices.length || indices.some(i => !Number.isInteger(i) || tree.titleIds.has(i))) throw new Error('正文移动不能包含结构标题或无效评论');
+  const selected = new Set(indices);
+  // Prefix counts let nested modules share one pass over the selected body.
+  const counts = [0];
+  for (const comment of comments) counts.push(counts[counts.length - 1] + (selected.has(comment.index) ? 1 : 0));
+  if (counts[comments.length] !== selected.size) throw new Error('正文移动不能包含结构标题或无效评论');
+  return tree.flat.filter(node => counts[node.end] === counts[node.start]);
 }
 
 export function bodyMovePlan(tree, comments, indices, targetId) {
-  if (!Array.isArray(indices) || !indices.length || indices.some(i => !Number.isInteger(i) || !comments.some(c => c.index === i) || tree.titleIds.has(i))) throw new Error('正文移动不能包含结构标题或无效评论');
-  const target = tree.flat.find(n => n.id === targetId);
-  if (!target || indices.some(i => comments.slice(target.start, target.end).some(c => c.index === i))) throw new Error('目标模块已包含所选正文，请选择其他模块');
+  const target = bodyMoveTargets(tree, comments, indices).find(node => node.id === targetId);
+  if (!target) throw new Error('目标模块已包含所选正文，请选择其他模块');
   return { indices: Array.from(new Set(indices)).sort((a,b) => a-b), targetIndex: target.end };
 }

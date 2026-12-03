@@ -82,7 +82,9 @@ try {
 
   const down = $('[aria-label="下移评论，长按连续移动"]');
   await pointer(down, 'pointerdown', 422, 520);
-  await new Promise(resolve => setTimeout(resolve, 760));
+  // The repeat timer and the React render can land on different event-loop turns.
+  const deadline = performance.now() + 3000;
+  while (Number($('.ov-landing').dataset.target) < 7 && performance.now() < deadline) await settle();
   assert(Number($('.ov-landing').dataset.target) >= 7);
   assert.deepEqual(order(), longBaseline);
   await pointer(down, 'pointerup', 422, 520);

@@ -41,6 +41,7 @@ function loadHelper(swallowNativeException = false) {
   const source = fs.readFileSync(path.join(runtime, "UndoGroupingHelper.js"), "utf8");
   vm.runInContext(source, context, { filename: "UndoGroupingHelper.js" });
   return {
+    context,
     helper: context.__MN_UNDO_GROUPING_MNCommentManagerAddon,
     groups,
     noRefreshGroups,
@@ -86,11 +87,30 @@ function loadHelper(swallowNativeException = false) {
   assert.deepStrictEqual(refreshes, []);
 }
 
-console.log("undo helper tests passed");
-
 {
   const { helper } = loadHelper(true);
   assert.throws(() => helper.run('native-callback-error', {notebookId:'topic-a'}, () => {
     throw new Error('native callback failed');
   }), /native callback failed/, 'native callback exceptions must reach the mutation caller');
 }
+
+for (const path of ['mnutil', 'undo-manager']) {
+  const { context, helper } = loadHelper();
+  let saved, calls = 0;
+  const fn = () => ++calls;
+  const install = invoke => {
+    if (path === 'mnutil') context.MNUtil.undoGroupingNotRefresh = invoke;
+    else {
+      delete context.MNUtil.undoGroupingNotRefresh;
+      context.UndoManager.sharedInstance = () => ({ undoGrouping: (_name, _id, block) => invoke(block) });
+    }
+  };
+  install(block => { saved = block; });
+  assert.throws(() => helper.run('skipped', fn), /撤销分组未执行/);
+  saved();
+  assert.equal(calls, 0, 'a callback received after the group closed cannot mutate');
+  install(block => { block(); block(); });
+  assert.equal(helper.run('repeated', fn), 1);
+  assert.equal(calls, 1);
+}
+console.log("undo helper tests passed");

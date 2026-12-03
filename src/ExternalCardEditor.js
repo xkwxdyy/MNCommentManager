@@ -41,29 +41,33 @@ var __MN_CARD_EDITOR_MNCommentManagerAddon = (function () {
       }
     });
   }
+  function resolveNote(session) {
+    let noteId = session.conversionRootNoteId || session.noteId;
+    const db = typeof Database !== "undefined" ? Database.sharedInstance() : null;
+    const hasLiveLookup = db && typeof db.getNoteById === "function";
+    const visited = new Set();
+    while (!visited.has(noteId)) {
+      visited.add(noteId);
+      // Undo or deletion can replace the native object even for a card that was never converted.
+      const wrapped = hasLiveLookup ? null : __MN_COMMENT_DATA__.getWrappedNoteById(noteId);
+      const raw = hasLiveLookup ? db.getNoteById(noteId) : wrapped && (wrapped.note || wrapped);
+      if (!raw || String(raw.noteId) !== noteId) throw fail("TARGET_UNAVAILABLE", session.language);
+      const groupId = session.conversionRootNoteId && String(raw.groupNoteId || "");
+      if (!groupId || groupId === noteId) {
+        const note = wrapped || __MN_COMMENT_DATA__.getWrappedNoteById(noteId);
+        if (!note || String(note.noteId) !== noteId) throw fail("TARGET_UNAVAILABLE", session.language);
+        if (note.note && note.note !== raw) note.note = raw;
+        return note;
+      }
+      if (!session.conversionNoteIds.includes(groupId)) throw fail("TARGET_UNAVAILABLE", session.language);
+      noteId = groupId;
+    }
+    throw fail("TARGET_UNAVAILABLE", session.language);
+  }
   function resolveTarget(controller) {
     const session = controller.externalCardEditorSession;
-    let noteId = session.conversionRootNoteId || session.noteId;
-    let raw = null;
-    if (session.conversionRootNoteId) {
-      const visited = [];
-      while (true) {
-        if (visited.indexOf(noteId) >= 0) throw fail("TARGET_UNAVAILABLE", session.language);
-        visited.push(noteId);
-        // MNNote caches wrappers; undo may remove or restore their Native backing objects.
-        raw = typeof Database !== "undefined" ? Database.sharedInstance().getNoteById(noteId)
-          : __MN_COMMENT_DATA__.getWrappedNoteById(noteId);
-        if (!raw || String(raw.noteId) !== noteId) throw fail("TARGET_UNAVAILABLE", session.language);
-        const groupId = String(raw.groupNoteId || "");
-        if (!groupId || groupId === noteId) break;
-        if (session.conversionNoteIds.indexOf(groupId) < 0) throw fail("TARGET_UNAVAILABLE", session.language);
-        noteId = groupId;
-      }
-    }
-    const note = __MN_COMMENT_DATA__.getWrappedNoteById(noteId);
-    if (!note || String(note.noteId) !== noteId) throw fail("TARGET_UNAVAILABLE", session.language);
-    if (raw && note.note) note.note = raw;
-    if (session.noteId !== noteId) controller.externalCardEditorSession = Object.assign({}, session, { noteId });
+    const note = resolveNote(session);
+    if (session.noteId !== note.noteId) controller.externalCardEditorSession = Object.assign({}, session, { noteId: note.noteId });
     return note;
   }
   function getSnapshot(controller) {
@@ -133,16 +137,15 @@ var __MN_CARD_EDITOR_MNCommentManagerAddon = (function () {
     const current = controller.externalCardEditorSession;
     if (current && current.requestId === request.requestId) {
       if (current.noteId !== request.noteId) throw fail("STALE_REQUEST", request.language);
-      getSnapshot(controller);
+      if (resolveTarget(controller).noteId !== request.noteId) throw fail("TARGET_CHANGED", request.language);
       return { accepted: true, noteId: current.noteId, requestId: current.requestId };
     }
     controller._externalCardOpenRequest = request;
     try {
-      const note = __MN_COMMENT_DATA__.getWrappedNoteById(request.noteId);
-      if (!note || String(note.noteId) !== request.noteId) throw fail("TARGET_UNAVAILABLE", request.language);
+      resolveNote(request);
       await canSwitch(controller, request);
       if (controller._externalCardOpenRequest !== request || clients.indexOf(addon) < 0 || MNUtil.currentWindow !== request.window) throw fail("STALE_REQUEST", request.language);
-      if (!__MN_COMMENT_DATA__.getWrappedNoteById(request.noteId)) throw fail("TARGET_UNAVAILABLE", request.language);
+      resolveNote(request);
       const previousSession = controller.externalCardEditorSession;
       controller.externalCardEditorSession = request;
       try {

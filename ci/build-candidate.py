@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import importlib.util
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -60,7 +61,8 @@ def main():
         subprocess.run(build_command, cwd=staging, check=True)
         # This existing regression intentionally requires generated WebView
         # files, which are absent from a fresh checkout until the build above.
-        subprocess.run(['node', 'scripts/test-web-entry-release-hygiene.js'], cwd=staging, check=True)
+        subprocess.run(['node', 'scripts/test-web-entry-release-hygiene.js'], cwd=staging, check=True,
+                       env={**os.environ, 'ADDON_WEB_OUTPUT_DIR': str(staging / payload / 'web-dist')})
         name = package['name'].strip().lstrip('@').replace('/', '-') + '-v' + package['version'] + '.mnaddon'
         result = validator.validate(staging, name, 'src/mnaddon.json', payload)
         for script in sorted((staging / payload).rglob('*.js')):
