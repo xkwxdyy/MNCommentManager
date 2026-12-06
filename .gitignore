@@ -6,9 +6,19 @@ debug/
 src/web-dist/
 web/src/generated/
 .claude/
+!/.claude/
 
-.codex/*
-!.codex/config.toml
+# Only the three public skill entry files belong in Git.
+/.claude/**
+!/.claude/skills/
+!/.claude/skills/git-commit-changelog/
+!/.claude/skills/git-commit-changelog/SKILL.md
+!/.claude/skills/mn-release/
+!/.claude/skills/mn-release/SKILL.md
+/.codex/**
+!/.codex/skills/
+!/.codex/skills/github-issue-tracker/
+!/.codex/skills/github-issue-tracker/SKILL.md
 
 docs/
 images/
