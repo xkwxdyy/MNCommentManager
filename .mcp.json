@@ -4,11 +4,11 @@
       "type": "stdio",
       "command": "node",
       "args": [
-        "/Users/xiakangwei/Nutstore/MarginNote/MarginNote Develop/MarginNote Addon/Tooling/marginnote-addon-docs/mcp/cli.mjs",
+        "../../Tooling/marginnote-addon-docs/mcp/cli.mjs",
         "--stdio",
         "--silent",
         "--root",
-        "/Users/xiakangwei/Nutstore/MarginNote/MarginNote Develop/MarginNote Addon/Infrastructure/upstream/marginnote-addon-docs"
+        "../../Infrastructure/upstream/marginnote-addon-docs"
       ]
     }
   }
