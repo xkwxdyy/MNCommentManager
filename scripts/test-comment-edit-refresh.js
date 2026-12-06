@@ -13,6 +13,7 @@ function runEditScenario({ immediateRefresh = true }) {
       events.push(`remove:${index}`);
       this.comments.splice(index, 1);
     },
+    appendTextComment(text) { this.comments.push({ type: "TextNote", text }); },
     appendMarkdownComment(text) {
       events.push(`append-markdown:${text}`);
       this.comments.push({ type: "TextNote", text, markdown: true });
@@ -70,6 +71,7 @@ function runEditScenario({ immediateRefresh = true }) {
       },
     },
   });
+  vm.runInContext(fs.readFileSync(path.join(__dirname, "../src/RichCommentLifecycle.js"), "utf8"), context);
   const source = fs.readFileSync(path.join(__dirname, "../src/CommentMutations.js"), "utf8");
   vm.runInContext(source, context, { filename: "CommentMutations.js" });
 
@@ -86,9 +88,9 @@ function runEditScenario({ immediateRefresh = true }) {
   const { events, note, snapshot } = runEditScenario({ immediateRefresh: true });
   assert.deepStrictEqual(events, [
     "undo-start:编辑评论:NOTE-1",
-    "remove:0",
     "append-markdown:updated **markdown**",
-    "move:0:0:false",
+    "move:1:0:false",
+    "remove:1",
     "note-refresh",
     "undo-end:编辑评论",
     "mnutil-db-refresh:NOTEBOOK-1",

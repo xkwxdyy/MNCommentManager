@@ -6,9 +6,9 @@
 [mcp_servers.mn-docs]
 command = "node"
 args = [
-  "/Users/xiakangwei/Nutstore/MarginNote/MarginNote Develop/MarginNote Addon/Tooling/marginnote-addon-docs/mcp/cli.mjs",
+  "../../Tooling/marginnote-addon-docs/mcp/cli.mjs",
   "--root",
-  "/Users/xiakangwei/Nutstore/MarginNote/MarginNote Develop/MarginNote Addon/Infrastructure/upstream/marginnote-addon-docs",
+  "../../Infrastructure/upstream/marginnote-addon-docs",
   "--silent",
   "--prebuild",
 ]

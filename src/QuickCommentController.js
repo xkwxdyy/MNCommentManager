@@ -400,7 +400,7 @@ var __MN_QUICK_COMMENT_MNCommentManagerAddon = (function () {
     try { controller.view.removeFromSuperview(); } catch (error) { log(error); }
     if (addon && addon.quickCommentController === controller) addon.quickCommentController = null;
     const session = sessionFor(controller);
-    if (addon && session && session.attempt && session.attempt.status === "saved") {
+    if (addon && session && (session.attempt ? session.attempt.status === "saved" : session.draft === "" && !session.markdownPreferencePending)) {
       const owner = owners[String(addon._mncmQuickOwnerId || '')];
       if (owner && owner.drafts[session.noteId] === session) delete owner.drafts[session.noteId];
       delete sessions[session.id];
@@ -505,6 +505,8 @@ var __MN_QUICK_COMMENT_MNCommentManagerAddon = (function () {
     if (addon.quickCommentController) {
       if (addon.quickCommentController._quickClosePending || Number(addon.quickCommentController._quickExiting || 0) === 1) close(addon.quickCommentController, true);
       else {
+        const session = sessionFor(addon.quickCommentController);
+        if (!session || session.noteId !== String(context.noteId)) throw new Error("请先关闭当前卡片的输入窗口，再为另一张卡片添加评论");
         placeAboveContent(addon.quickCommentController);
         if (isNative(addon.quickCommentController)) __MN_NATIVE_QUICK_COMMENT_MNCommentManagerAddon.focus(addon.quickCommentController);
         return;

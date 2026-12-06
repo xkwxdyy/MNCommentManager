@@ -121,3 +121,38 @@ export function markdownToText(source) {
     return { supported: false, text: '', reason: e.message };
   }
 }
+
+// Mark each candidate destination so equal-looking examples in code and prose can
+// be mapped back to their original UTF-16 offsets after block/list tokenization.
+export function cleanupMarkdownLinks(source) {
+  if (!source.includes('](')) return [];
+  let marker = 'mncm-link-';
+  while (source.includes(marker)) marker += marker;
+  const candidates = new Map();
+  const tagged = source.replace(/\[([^\[\]\r\n]*)\]\(([ \t]*)([^()\s]*)([ \t]*)\)/g,
+    (raw, label, leading, url, trailing, offset) => {
+      const empty = !label.trim() && !url;
+      if (!empty && !/^marginnote\d*(?:app)?:\/\/note\//i.test(url)) return raw;
+      const id = marker + candidates.size;
+      const taggedLink = '[' + label + '](' + leading + url + id + trailing + ')';
+      candidates.set(taggedLink, { displayText: label, url, empty, startIndex: offset, endIndex: offset + raw.length });
+      return taggedLink;
+    });
+  if (!candidates.size) return [];
+  const links = [];
+  const nested = new WeakSet();
+  let literalTag = '';
+  converter.walkTokens(converter.lexer(tagged, converter.defaults), (token) => {
+    if (nested.has(token)) return;
+    if (token.type === 'html' && !token.block) {
+      const tag = token.raw.match(/^<(\/?)(code|pre|kbd|samp|script|style|textarea)(?:\s[^>]*)?>$/i);
+      if (tag && !tag[1] && !literalTag) literalTag = tag[2].toLowerCase();
+      else if (tag && tag[1] && literalTag === tag[2].toLowerCase()) literalTag = '';
+    }
+    if (token.type !== 'link' && token.type !== 'image') return;
+    if (token.tokens) converter.walkTokens(token.tokens, (child) => nested.add(child));
+    const link = token.type === 'link' && !literalTag && candidates.get(token.raw);
+    if (link) links.push(link);
+  });
+  return links;
+}

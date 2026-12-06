@@ -8,20 +8,22 @@ import "./components/PanelControls.css";
 function renderStartupError(error) {
   const root = document.getElementById("root");
   if (!root) return;
-  const message = error && error.message ? error.message : String(error);
-  root.innerHTML = `<div class="startup-error"><h1>评论管理器启动失败</h1><p>${message}</p></div>`;
+  const panel = document.createElement("div");
+  panel.className = "startup-error";
+  panel.setAttribute("role", "alert");
+  const title = document.createElement("h1");
+  title.textContent = "评论管理器无法显示";
+  const detail = document.createElement("p");
+  detail.textContent = error?.message || String(error);
+  const retry = document.createElement("button");
+  retry.textContent = "重新加载面板";
+  retry.onclick = () => window.location.reload();
+  panel.append(title, detail, retry);
+  root.replaceChildren(panel);
 }
 
-window.addEventListener("error", (event) => {
-  renderStartupError(event.error || event.message);
-});
-
-window.addEventListener("unhandledrejection", (event) => {
-  renderStartupError(event.reason);
-});
-
 try {
-  ReactDOM.createRoot(document.getElementById("root")).render(
+  ReactDOM.createRoot(document.getElementById("root"), { onUncaughtError: renderStartupError }).render(
     <React.StrictMode>
       <App />
     </React.StrictMode>,

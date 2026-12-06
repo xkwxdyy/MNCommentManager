@@ -67,6 +67,24 @@ vm.runInContext(fs.readFileSync(path.join(rootDir, "src/CommentFoldState.js"), "
 vm.runInContext(commentDataSource, context, { filename: "CommentData.js" });
 
 const rendered = context.__MN_HANDWRITING_PREVIEW_MNCommentManagerAddon.renderMediaDataURI("drawing");
+{
+  // Supply a pre-sized data URI so the cache boundary is tested independently of SVG encoding.
+  const decoder = context.__MN_HANDWRITING_DECODER_MNCommentManagerAddon;
+  const original = decoder.renderPreviewBase64;
+  mediaByHash.oversized = { base64Encoding: () => "oversized" };
+  let largeRenders = 0;
+  decoder.renderPreviewBase64 = input => {
+    if (input !== "oversized") return original(input);
+    largeRenders++;
+    return { svg: "", set dataURI(prefix) { Object.defineProperty(this, "dataURI", { value: prefix + "A".repeat(24 * 1024 * 1024) }); } };
+  };
+  const preview = context.__MN_HANDWRITING_PREVIEW_MNCommentManagerAddon;
+  assert.ok(preview.renderMediaDataURI("oversized").dataURI.length > 24 * 1024 * 1024);
+  assert.strictEqual(preview.renderMediaDataURI("drawing"), rendered, "an oversized preview must not evict reusable drawings");
+  preview.renderMediaDataURI("oversized");
+  assert.equal(largeRenders, 2, "oversized results should still be returned but never cached");
+  decoder.renderPreviewBase64 = original;
+}
 const svg = Buffer.from(rendered.dataURI.split(",")[1], "base64").toString("utf8");
 assert.match(rendered.dataURI, /^data:image\/svg\+xml;base64,/);
 assert.match(svg, /d="M 11\.00 22\.00 L 13\.00 24\.00"/);

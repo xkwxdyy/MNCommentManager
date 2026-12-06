@@ -1,5 +1,21 @@
 # 项目记忆索引
 
+- 2026-11-27｜修复长卡片标题在面板缩窄时挤出顶栏按钮的问题。包内浏览器验证通过。Mac 实机缩到 520 点时，设置与关闭均可点击，原学习集和面板尺寸已恢复。见[实机验收](https://github.com/xkwxdyy/MNCommentManager/issues/131#issuecomment-7211650586)及事实记录。
+
+- 2026-11-27｜v0.1.47 已正式发布，GitHub、123 网盘及两站更新源均通过核验。手写及移动端顶栏继续待验。 [发布记录](../Resources/releases/v0.1.47.md)。
+
+- 2026-11-26｜用户确认上一版 iPad 快速评论功能正常。本地测试包将提交改为与手写同组的线框图标，空草稿淡显。[测试包与验证](../artifacts/quick-comment-toolbar-20261126/verification.json)。
+
+- 2026-11-26｜iPad 经典界面手写入口改为打开目标卡片编辑器，再选「新建空白手写」。Markdown 与手写移至顶部，短横条移动面板。Mac 已核对经典编辑器与目标卡，iPad 落笔和键盘触控待验。[测试包与核验](../artifacts/quick-comment-ipad-classic-20261126/verification.json)。
+
+- 2026-11-26｜v0.1.46 已正式发布。跟随入口及原生菜单的异常清理已随包分发，GitHub、123 网盘及主备用更新源已核验。见[发布记录](../Resources/releases/v0.1.46.md)。
+
+- 2026-11-26｜「添加评论」已接入原生手写入口。Mac 插件调用和目标卡片打开回执已核对，干净候选包已安装，实际落笔、保存、取消及移动设备待验收。Comment Mover 商店版对照与候选包见[事实](事实.md)。
+
+- 2026-11-26｜v0.1.45 已发布。GitHub 与 123 网盘安装包摘要一致，主站与兼容站更新源、双语日志及源码和生产包的回退均已核验。见[发布记录](../Resources/releases/v0.1.45.md)。
+
+- 2026-11-25｜移动端添加评论的发送按钮已固定在标题栏。标题区可以拖动面板，短横条用于调整高度。源码、包内回归和 Mac 测试安装通过，iPhone、iPad 真机待验收。见[缺陷进展](https://github.com/xkwxdyy/MNCommentManager/issues/97#issuecomment-7165082741)及事实、待办记录。
+
 - 2026-11-18｜v0.1.44 正式 GitHub Release 与完整附件校验通过。云盘及配套更新源已完成核验。[发布记录](../Resources/releases/v0.1.44.md)。
 
 - 2026-11-17｜本地与 GitHub 远端均已仅保留 `main`，同步至 `1e112a3`。整理 PR [#119](https://github.com/xkwxdyy/MNCommentManager/pull/119) 通过必需 checks 后合并，其余远端分支已删除，对应依赖 PR 已关闭；标签、原工作区修改及并行富文本编辑保留。恢复材料：`/Users/xiakangwei/Nutstore/MarginNote/MarginNote Develop/MarginNote Addon/Projects/mncommentmanager/Archive/GitBranches/main-only-20261117-151628`。详见事实与决策点。

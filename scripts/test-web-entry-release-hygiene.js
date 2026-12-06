@@ -41,13 +41,15 @@ assert.ok(/input:not\(\[type="checkbox"\]\):not\(\[type="radio"\]\),\s*select\s*
 assert.ok(css.includes("@media (prefers-reduced-motion: reduce)"));
 assert.ok(app.includes('window.matchMedia("(prefers-reduced-motion: reduce)")'));
 
+assert.ok(!fs.existsSync(path.join(root, "src", "web-dist")), "generated web assets must stay outside source");
 if (process.env.ADDON_WEB_OUTPUT_DIR) {
-  for (const name of ["index.html", "assets/app.css", "assets/app.js"]) {
+  assert.strictEqual(metadata.panel, "web-dist/handwriting/index.html");
+  for (const name of ["index.html", "assets/app.css", "assets/app.js", "quick-comment.html",
+    "quick-assets/quick-comment.js", "quick-assets/quick-comment.css", "handwriting/index.html", "handwriting/open.js"]) {
     const file = path.join(process.env.ADDON_WEB_OUTPUT_DIR, name);
-    assert.ok(fs.existsSync(file), `packaged resource must exist: ${file}`);
+    const stat = fs.statSync(file);
+    assert.ok(stat.isFile() && stat.size > 0, `packaged resource must be a nonempty file: ${file}`);
   }
-} else {
-  assert.ok(!fs.existsSync(path.join(root, "src", "web-dist")), "generated web assets must stay outside source");
 }
 
 console.log("web entry, manifest test, and release-style hygiene regression passed");

@@ -126,3 +126,48 @@ for (const raw of ["not json", "[]", '["move","add","add"]']) {
   assert.deepStrictEqual(Array.from(settings.getSettings().dynamicButtonOrder), ["management", "add", "move"]);
 }
 console.log("dynamic button preferences survive reload and reject invalid order");
+
+function failingPreferences(failure) {
+  const values = new Map(), calls = { open: 0 };
+  function set(value, key) {
+    if (key.endsWith('show_move_comment_button') && failure === 'ignore') return;
+    values.set(key, value);
+    if (key.endsWith('show_move_comment_button') && failure === 'throw-after') throw new Error('写入中断');
+  }
+  const native = { objectForKey(key) {
+    if (failure === 'read' && key.endsWith('show_move_comment_button')) throw new Error('读取中断');
+    return values.get(key);
+  }, setBoolForKey: set, setObjectForKey: set, removeObjectForKey(key) { values.delete(key); } };
+  const ctx = vm.createContext({ console: { log() {} }, NSUserDefaults: {
+    standardUserDefaults() { calls.open++; return native; },
+  } });
+  for (const file of ['CommentActionSettings', 'WebBridgeCommands']) {
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'src', file + '.js'), 'utf8'), ctx);
+  }
+  return { values, calls, api: ctx.__MN_COMMENT_ACTION_SETTINGS__, commands: ctx.__MN_WEB_BRIDGE_COMMANDS_MNCommentManagerAddon.commands };
+}
+for (const failure of ['ignore', 'throw-after']) {
+  const f = failingPreferences(failure);
+  f.values.set('mncommentmanager_show_batch_button', true);
+  assert.throws(() => f.api.updateSettings({ showBatchButton: false, showManagementButton: false, showMoveCommentButton: false }));
+  assert.deepStrictEqual([...f.values], [['mncommentmanager_show_batch_button', true]]);
+}
+{
+  const f = failingPreferences('read');
+  assert.equal(f.api.getSettings().showMoveCommentButton, true);
+  assert.throws(() => f.commands.getActionButtonSettings({}), /读取/);
+  assert.throws(() => f.api.updateSettings({ showManagementButton: false }), /读取/);
+  assert.equal(f.values.size, 0, 'a failed full receipt restores already written preferences');
+}
+{
+  const f = failingPreferences();
+  f.api.getSettings();
+  assert.equal(f.calls.open, 1, 'one NSUserDefaults acquisition per full settings read');
+  f.values.set('mncommentmanager_dynamic_button_order', ['move', 'management', 'add']);
+  assert.deepEqual(Array.from(f.api.getSettings().dynamicButtonOrder), ['move', 'management', 'add']);
+  for (const legacy of ['false', '0', 'NO']) {
+    f.values.set('mncommentmanager_show_batch_button', legacy);
+    assert.equal(f.api.getSettings().showBatchButton, false);
+    assert.equal(f.values.get('mncommentmanager_show_batch_button'), legacy);
+  }
+}

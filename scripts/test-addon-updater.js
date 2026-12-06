@@ -6,16 +6,19 @@ const { test } = require('node:test');
 const source = fs.readFileSync(process.env.MNCM_UPDATER_SOURCE || path.join(__dirname, '../src/AddonUpdater.js'), 'utf8');
 const id = 'marginnote.extension.mncommentmanager';
 const main = '/extensions/' + id;
-const required = ['main.js', 'MNCommentManagerAddon.js', 'web-dist/index.html', 'web-dist/assets/app.js', 'web-dist/assets/app.css'];
+const required = ['main.js', 'MNCommentManagerAddon.js', 'CommentData.js', 'QuickCommentController.js',
+  'web-dist/index.html', 'web-dist/assets/app.js', 'web-dist/assets/app.css', 'web-dist/quick-comment.html',
+  'web-dist/quick-assets/quick-comment.js', 'web-dist/quick-assets/quick-comment.css', 'web-dist/handwriting/index.html', 'web-dist/handwriting/open.js'];
 function harness() {
   const files = new Map(), dirs = new Set([main]), prefs = {}, calls = [], timers = [], hud = [];
   let failNetwork = false, failMove = false, failPostValidation = false, failDownloadWrite = false;
   let remote = { id: 'mncommentmanager', addonid: id, version: '0.1.30', channel: 'stable', filename: 'mn-comment-manager-v0.1.30.mnaddon', url: 'https://downloads.example/mn-comment-manager-v0.1.30.mnaddon' };
-  let archiveMeta = { addonid: id, version: '0.1.30' }, archiveMissing = '';
+  let archiveMeta = { addonid: id, version: '0.1.30', panel: 'web-dist/handwriting/index.html' }, archiveMissing = '';
   const put = (p, v) => files.set(p, String(v));
   const seed = (p, meta, missing = '') => {
     dirs.add(p); put(p + '/mnaddon.json', JSON.stringify(meta));
     for (const name of required) if (name !== missing) put(p + '/' + name, name + ':contents');
+    if (missing !== 'main.js') put(p + '/main.js', missing === 'entry-import' ? 'JSB.require("CommentData");' : 'JSB.require("CommentData"),JSB.require("QuickCommentController"),JSB.require("MNCommentManagerAddon");');
   };
   seed(main, { addonid: id, version: '0.1.29' });
   put(main + '/update-fallback/mncommentmanager.json', JSON.stringify(remote));
@@ -133,6 +136,29 @@ test('failed move and failed post-install validation both restore the exact prev
     const s = await h.api.install({ version: '0.1.30' }); assert.equal(s.phase, 'error'); assert.match(s.message, /旧版已恢复/);
     assert.deepEqual(new Map([...h.files].filter(([p]) => p.startsWith(main))), before);
   }
+});
+test('missing declared native modules and secondary entries reject the stage before moving any installed file', async () => {
+  for (const missing of ['CommentData.js', 'QuickCommentController.js', 'web-dist/quick-comment.html',
+    'web-dist/quick-assets/quick-comment.css', 'web-dist/quick-assets/quick-comment.js',
+    'web-dist/handwriting/index.html', 'web-dist/handwriting/open.js']) {
+    const h = harness(), before = new Map(h.files);
+    h.missing = missing;
+    await h.api.check();
+    const state = await h.api.install({ version: '0.1.30' });
+    assert.equal(state.phase, 'error', missing);
+    assert.ok(state.message.includes(missing));
+    assert.deepEqual(new Map([...h.files].filter(([p]) => p.startsWith(main))), before);
+    assert.equal([...h.files.keys()].some(p => p.includes('/update-backups/')), false);
+  }
+});
+test('a truncated entry with no addon module declaration is rejected', async () => {
+  const h = harness();
+  h.missing = 'entry-import';
+  await h.api.check();
+  const result = await h.api.install({ version: '0.1.30' });
+  assert.equal(result.phase, 'error');
+  assert.match(result.message, /入口缺少/);
+  assert.equal(JSON.parse(h.files.get(main + '/mnaddon.json')).version, '0.1.29');
 });
 test('install refuses stale selection and unconfirmed requests', async () => {
   const h = harness(); await assert.rejects(h.api.install({ version: '0.1.30' })); await h.api.check();

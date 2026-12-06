@@ -70,6 +70,17 @@ afterEach(async () => {
 });
 
 describe("comment search and filter recovery", () => {
+  it("finds the first comment by its displayed number, with or without the hash", async () => {
+    snapshot = { ...snapshot, comments: [{ ...snapshot.comments[0], index: 0 }, ...snapshot.comments.slice(1)] };
+    await act(async () => root.unmount());
+    root = createRoot(host);
+    await act(async () => root.render(<App />));
+    for (const query of ["0", "#0"]) {
+      await searchFor(query);
+      expect(host.querySelector("#comment-0")?.textContent).toContain("阅读计划");
+      expect(host.querySelector("#comment-2")).toBeNull();
+    }
+  });
   it("reports hidden selections and restores them without changing the selection", async () => {
     await click(host.querySelector('#comment-1 input[type="checkbox"]'));
     await click(host.querySelector('#comment-3 input[type="checkbox"]'));

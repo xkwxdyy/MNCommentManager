@@ -23,8 +23,12 @@ var __MN_COMMENT_MODULE_STORE__ = (function () {
   }
   function save(value, expectedRevision) {
     const current = read(); // Never overwrite an unreadable or newer-format file.
-    if (!Number.isSafeInteger(expectedRevision) || current.revision !== expectedRevision) throw new Error('模块配置已变化，请刷新后重新设置');
     const normalized = rules.validateSettings(value);
+    if (!Number.isSafeInteger(expectedRevision) || current.revision !== expectedRevision || normalized.revision !== expectedRevision) {
+      const error = new Error('模块配置已变化，请刷新后重新设置');
+      error.code = 'MODULE_SETTINGS_CHANGED';
+      throw error;
+    }
     if (current.revision >= Number.MAX_SAFE_INTEGER) throw new Error('模块配置版本已达到上限');
     normalized.revision = current.revision + 1;
     const p = paths(), manager = NSFileManager.defaultManager();

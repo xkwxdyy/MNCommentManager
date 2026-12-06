@@ -547,11 +547,11 @@ var __MN_COMMENT_MUTATIONS__ = (function () {
     return { changed: true, reason: state.reason, note: target, sourceNoteId, affectedNotes };
   }
 
-  function normalizeContentSelection(selection, commentCount) {
+  function normalizeContentSelection(selection, commentCount, normalizeIndices = normalizeIndexArray) {
     const source = selection && typeof selection === "object" ? selection : {};
     const normalized = {
       excerptSelected: source.excerptSelected === true,
-      commentIndices: normalizeIndexArray(source.commentIndices),
+      commentIndices: normalizeIndices(source.commentIndices === undefined ? [] : source.commentIndices, commentCount),
     };
     if (!normalized.excerptSelected && normalized.commentIndices.length === 0) {
       throw new Error("先选择要处理的内容");
@@ -652,12 +652,12 @@ var __MN_COMMENT_MUTATIONS__ = (function () {
   function executeContentSelection(noteId, selection, actionName, handlers) {
     const sourceNote = getNoteOrThrow(noteId);
     const sourceSnapshot = __MN_COMMENT_DATA__.getNoteSnapshot(sourceNote);
-    const normalizedSelection = normalizeContentSelection(selection, sourceSnapshot.comments.length);
+    const actionHandlers = handlers && typeof handlers === "object" ? handlers : {};
+    const normalizedSelection = normalizeContentSelection(selection, sourceSnapshot.comments.length, actionHandlers.normalizeIndices);
     const excerpt = sourceSnapshot.excerpt || __MN_COMMENT_DATA__.getExcerptState(sourceNote);
     if (normalizedSelection.excerptSelected && !excerpt.present) {
       throw new Error("当前卡片已没有原生摘录，请刷新后重试");
     }
-    const actionHandlers = handlers && typeof handlers === "object" ? handlers : {};
     if (typeof actionHandlers.preflight === "function") {
       actionHandlers.preflight(sourceNote, normalizedSelection, sourceSnapshot);
     }
@@ -666,6 +666,7 @@ var __MN_COMMENT_MUTATIONS__ = (function () {
     if (!normalizedSelection.excerptSelected) {
       let actionResult = {};
       withUndoGrouping(actionName, { note: sourceNote }, () => {
+        if (actionHandlers.moveGuard) verifyMoveSource(__MN_COMMENT_DATA__.getNoteSnapshot(sourceNote), actionHandlers.moveGuard);
         actionResult = actionHandlers.apply(
           sourceNote,
           normalizedSelection.commentIndices,
@@ -695,6 +696,7 @@ var __MN_COMMENT_MUTATIONS__ = (function () {
     let partialError = "";
     let affectedNotes = [];
     withUndoGrouping(actionName, { note: sourceNote }, () => {
+      if (actionHandlers.moveGuard) verifyMoveSource(__MN_COMMENT_DATA__.getNoteSnapshot(sourceNote), actionHandlers.moveGuard);
       const conversion = convertNoteToNoExcerpt(sourceNote, { allowTextExcerpt: true });
       if (!conversion.changed || !conversion.note) {
         throw new Error(getConversionErrorMessage(conversion.reason));
@@ -1046,62 +1048,100 @@ var __MN_COMMENT_MUTATIONS__ = (function () {
     const nextText = String(text || "");
     if (!nextText.trim()) throw new Error("评论内容不能为空");
 
-    if (rawComment && rawComment.type === "LinkNote" && "q_htext" in rawComment) {
-      const canonicalType = serialized && serialized.type;
-      const targetType = canonicalType === "mergedMarkdownComment" || canonicalType === "mergedTextComment"
-        ? canonicalType
-        : (markdown ? "mergedMarkdownComment" : "mergedTextComment");
-      if (setMergedCommentText(note, index, rawComment, nextText, targetType)) {
-        // Preserve the explicit Markdown choice for older MNUtils versions;
-        // canonical MNComment.setText already keeps the existing flag.
-        if (markdown && "markdown" in rawComment) rawComment.markdown = true;
-        return;
-      }
+    if (rawComment.type === "LinkNote") {
+      const type = serialized.type === "mergedMarkdownComment" || serialized.type === "mergedTextComment"
+        ? serialized.type : (markdown ? "mergedMarkdownComment" : "mergedTextComment");
+      if (!("q_htext" in rawComment) || !setMergedCommentText(note, index, rawComment, nextText, type) ||
+          requireComment(note, index).q_htext !== nextText) throw new Error("合并评论写入未通过校验");
+      if (markdown && "markdown" in rawComment) rawComment.markdown = true;
+      return;
     }
-
-    removeSingleComment(note, index);
-    if (markdown) appendMarkdownComment(note, nextText);
-    else appendTextComment(note, nextText);
-    moveSingleComment(note, getCommentCount(note) - 1, index);
+    if (rawComment.type !== "TextNote") throw new Error("该类型不能安全替换正文");
+    __MN_RICH_COMMENTS_MNCommentManagerAddon__.rewriteTextComment(note, index, nextText, markdown);
   }
 
   function replaceCommentWithMarkdown(note, index, text) {
-    requireComment(note, index);
-    const nextText = String(text || "").trim();
-    if (!nextText) throw new Error(`#${index} 没有可转换的文本`);
+    if (!text.trim()) throw new Error(`#${index} 没有可转换的文本`);
+    const host = getRawNote(note);
+    const rows = () => Array.from(host.comments || []);
+    const original = rows();
+    const source = original[index];
+    if (!source || source.type !== "HtmlNote") throw new Error("待转换的评论已变化");
+    const hasField = source.field != null;
+    if ((hasField && (typeof source.field !== "string" || typeof host.setCommentField !== "function")) ||
+        (!hasField && source.fieldLabel === true)) throw new Error("已保留原评论，当前版本无法保留字段信息");
+    if (source.medialst && source.medialst.length) throw new Error("已保留原评论，包含关联媒体");
+    const fold = source.mnCommentDisplay;
+    if (fold && (typeof fold.collapsed !== "boolean" || Object.keys(fold).some(k => k !== "collapsed" && k !== "v"))) {
+      throw new Error("已保留原评论，无法保留附加显示设置");
+    }
+    const folded = fold && fold.collapsed;
+    const foldApi = typeof __MN_COMMENT_FOLD_STATE_MNCommentManagerAddon !== "undefined" && __MN_COMMENT_FOLD_STATE_MNCommentManagerAddon;
+    if (folded && (!foldApi || !foldApi.read(note).supported)) throw new Error("已保留原评论，当前版本无法保留折叠状态");
 
-    const readState = () => getSerializedComments(note).map(getCommentFingerprint);
-    const matches = (actual, expected) => JSON.stringify(actual) === JSON.stringify(expected);
-    const before = readState();
-    appendMarkdownComment(note, nextText);
-    const appended = getSerializedComment(note, before.length);
-    const afterAppend = readState();
-    if (afterAppend.length !== before.length + 1 ||
-        !matches(afterAppend.slice(0, before.length), before) ||
-        !appended || appended.originalType !== "TextNote" ||
-        !appended.capabilities || appended.capabilities.isMarkdown !== true ||
-        appended.text !== nextText) {
-      throw new Error("新 Markdown 评论未通过写入校验，已停止转换；请检查原评论和可能新增的副本");
+    const before = original.map(reorderRowKey);
+    const end = before.length;
+    const matches = (actual, expected) => actual.length === expected.length && expected.every((key, i) => actual[i] === key);
+    const keys = () => rows().map(reorderRowKey);
+    const validBody = c => c && c.type === "TextNote" && c.markdown === true && c.text === text;
+    let appendError;
+    try { appendMarkdownComment(note, text); } catch (error) { appendError = error; }
+    const appended = rows();
+    if (appended.length !== end + 1 || !matches(appended.slice(0, end).map(reorderRowKey), before) || !validBody(appended[end])) {
+      throw appendError || new Error("新 Markdown 评论未通过写入校验，已停止转换；请检查原评论和可能新增的副本");
     }
-    const replacement = afterAppend[before.length];
-    const expectedMoved = before.slice();
-    expectedMoved.splice(index, 0, replacement);
-    moveSingleComment(note, before.length, index);
-    if (!matches(readState(), expectedMoved)) {
-      throw new Error("新 Markdown 评论未移动到目标位置，已停止转换并保留原 HTML 评论");
+    function stagedBodyKey(row) {
+      const { field, fieldLabel, mnCommentDisplay, ...body } = row;
+      return reorderRowKey(body);
     }
-    removeSingleComment(note, index + 1);
-    const expectedFinal = expectedMoved.slice();
-    expectedFinal.splice(index + 1, 1);
-    if (!matches(readState(), expectedFinal)) {
-      throw new Error("HTML 评论替换未通过最终校验，请检查评论列表或撤销本次操作");
+    const appendedBody = stagedBodyKey(appended[end]);
+    let staged = reorderRowKey(appended[end]);
+    let stagedIndex = end;
+    try {
+      if (hasField) host.setCommentField(end, source.field, source.fieldLabel === true);
+      if (folded) {
+        const state = foldApi.read(note);
+        if (!state.supported) throw new Error("无法读取新评论的折叠状态");
+        foldApi.setCollapsed(note, [end], true, state.revision);
+      }
+      const list = rows(), fresh = list[end];
+      if (list.length !== end + 1 || !matches(list.slice(0, end).map(reorderRowKey), before) || !validBody(fresh) ||
+          (fresh.author || "") !== (source.author || "") || (fresh.field ?? null) !== (source.field ?? null) ||
+          (fresh.fieldLabel === true) !== (source.fieldLabel === true) ||
+          (folded && !foldApi.read(note).comments[end]?.collapsed)) {
+        throw new Error("新评论的作者、字段或折叠状态未通过回读校验");
+      }
+      staged = reorderRowKey(fresh);
+      const moved = before.slice();
+      moved.splice(index, 0, staged);
+      let moveError;
+      try { moveSingleComment(note, end, index); } catch (error) { moveError = error; }
+      if (!matches(keys(), moved)) throw moveError || new Error("新 Markdown 评论未移动到目标位置");
+      stagedIndex = index;
+      const final = moved.slice();
+      final.splice(index + 1, 1);
+      let removeError;
+      try { removeSingleComment(note, index + 1); } catch (error) { removeError = error; }
+      if (!matches(keys(), final)) throw removeError || new Error("HTML 评论替换未通过最终校验");
+    } catch (error) {
+      // Only discard our staged row if every original row still occupies its expected position.
+      const current = rows();
+      const candidate = current[stagedIndex];
+      if (stagedIndex === end && candidate && stagedBodyKey(candidate) === appendedBody) {
+        staged = reorderRowKey(candidate); // A field or fold setter may throw after writing.
+      }
+      const expected = before.slice();
+      expected.splice(stagedIndex, 0, staged);
+      if (matches(keys(), expected)) {
+        try { removeSingleComment(note, stagedIndex); } catch (_) {}
+      }
+      if (!matches(keys(), before)) throw new Error((error.message || error) + "；请检查评论列表或撤销本次操作");
+      throw error;
     }
   }
 
   function getHtmlCommentIndices(note) {
-    return getSerializedComments(note)
-      .filter((comment) => comment && comment.capabilities && comment.capabilities.isHtml)
-      .map((comment) => comment.index);
+    return Array.from(getRawNote(note).comments || []).flatMap((row, index) => row && row.type === "HtmlNote" ? [index] : []);
   }
 
   function getPureLinkCommentIndices(note) {
@@ -1126,10 +1166,8 @@ var __MN_COMMENT_MUTATIONS__ = (function () {
         result = { state: "error", message: "当前环境不支持数据库卡片查询" };
       } else {
         const database = Database.sharedInstance();
-        const target = database && typeof database.getNoteById === "function"
-          ? database.getNoteById(id)
-          : undefined;
-        result = target ? { state: "exists" } : { state: "missing" };
+        if (!database || typeof database.getNoteById !== "function") throw new Error("当前环境不支持数据库卡片查询");
+        result = database.getNoteById(id) ? { state: "exists" } : { state: "missing" };
       }
     } catch (error) {
       result = { state: "error", message: error && error.message ? String(error.message) : String(error) };
@@ -1138,176 +1176,127 @@ var __MN_COMMENT_MUTATIONS__ = (function () {
     return result;
   }
 
-  function isMarkdownCodePosition(source, startIndex, endIndex) {
-    const text = String(source || "");
-    const before = text.slice(0, Number(startIndex || 0));
-    let fence = "";
-    before.split(/\n/).forEach((line) => {
-      const marker = (line.match(/^\s*(```|~~~)/) || [])[1];
-      if (!marker) return;
-      fence = fence === marker ? "" : (fence || marker);
-    });
-    if (fence) return true;
-    const backticks = (before.match(/`/g) || []).length;
-    if (backticks % 2 === 1) return true;
-    return text.slice(Math.max(0, Number(startIndex || 0) - 1), Number(startIndex || 0)) === "!";
-  }
-
-  function getEmptyMarkdownLinks(text) {
-    const source = String(text || "");
-    const links = [];
-    const pattern = /\[[ \t]*\]\([ \t]*\)/g;
-    let match;
-    while ((match = pattern.exec(source)) !== null) {
-      const preceding = source.slice(0, match.index).match(/\\+$/);
-      if (preceding && preceding[0].length % 2 === 1) continue;
-      links.push({ displayText: "", url: "", startIndex: match.index,
-        endIndex: match.index + match[0].length, empty: true });
+  function stripInvalidLinks(text, links) {
+    let result = text;
+    for (const link of links.slice().sort((a, b) => b.startIndex - a.startIndex)) {
+      let start = link.startIndex, end = link.endIndex;
+      if (link.empty) {
+        const lineStart = result.lastIndexOf("\n", start - 1) + 1;
+        const newline = result.indexOf("\n", end);
+        const lineEnd = newline === -1 ? result.length : newline;
+        if (/^[ \t]*(?:[-+*][ \t]+|\d+[.)][ \t]+)?$/.test(result.slice(lineStart, start)) &&
+            /^[ \t\r]*$/.test(result.slice(end, lineEnd))) {
+          start = lineStart;
+          end = newline === -1 ? lineEnd : newline + 1;
+        }
+      }
+      result = result.slice(0, start) + (link.empty ? "" : link.displayText) + result.slice(end);
     }
-    return links;
+    return result;
   }
 
-  function scanInvalidLinkCleanup(notes, mode, options) {
-    const normalizedMode = normalizeInvalidLinkCleanupMode(mode);
-    const targetNotes = Array.isArray(notes) ? notes : [];
-    const lookupCache = (options && options.lookupCache) || {};
+  function cleanupSourceKey(raw) {
+    return JSON.stringify([raw.type, raw.text, raw.q_htext, raw.markdown, raw.noteid || raw.noteId,
+      raw.mnCommentId, raw.mnCommentDisplay, raw.field, raw.fieldLabel, raw.author, !!raw.q_hpic, !!raw.draft, !!raw.rtf]);
+  }
+
+  function scanInvalidLinkCleanup(notes, mode) {
+    const lookupCache = Object.create(null);
     const plans = [];
     const errors = [];
-    let cardLinks = 0;
-    let markdownLinks = 0;
-    let affectedCards = 0;
-    targetNotes.forEach((note) => {
-      const snapshot = __MN_COMMENT_DATA__.getNoteSnapshot(note);
-      const cardPlan = { noteId: getNoteId(note), cardIndices: [], markdown: [] };
-      const comments = snapshot && Array.isArray(snapshot.comments) ? snapshot.comments : [];
-      comments.forEach((comment) => {
-        if (!comment) return;
-        if (normalizedMode === "card" || normalizedMode === "all") {
-          const link = __MN_COMMENT_DATA__.extractPureMarginNoteLink(comment.text);
-          const isCardComment = comment.type === "linkComment" || comment.type === "summaryComment";
-          const isSummary = link && /\/summary(?:\/|$)/i.test(link.url || "");
-          if (isCardComment && link && !isSummary) {
-            const state = getDatabaseNoteState(link.noteId, lookupCache);
-            if (state.state === "missing") {
-              cardPlan.cardIndices.push(comment.index);
-              cardLinks += 1;
-            } else if (state.state === "error") {
-              errors.push({ noteId: cardPlan.noteId, index: comment.index, message: state.message });
-            }
-          }
+    let removableCardLinks = 0, removableMarkdownLinks = 0, affectedCards = 0;
+    notes.forEach(note => {
+      const noteId = getNoteId(note);
+      const entries = [];
+      const rawComments = Array.from(getRawNote(note).comments || []);
+      function missing(url, index) {
+        const parsed = __MN_COMMENT_DATA__.extractPureMarginNoteLink(url);
+        if (!parsed || /\/summary(?:\/|$)/i.test(parsed.url.split(/[?#]/)[0])) return false;
+        const state = getDatabaseNoteState(parsed.noteId, lookupCache);
+        if (state.state === "error") errors.push({ noteId, index, message: state.message });
+        return state.state === "missing";
+      }
+      // Only inspect native text bodies. Attachment captions and merged images can
+      // also contain Markdown syntax, but removing their row would discard media.
+      rawComments.forEach((raw, index) => {
+        if (!raw) return;
+        const ordinary = raw.type === "TextNote" && !raw.rtf;
+        const merged = raw.type === "LinkNote" && typeof raw.q_htext === "string" && !raw.q_hpic && !raw.draft;
+        if (!ordinary && !merged) return;
+        const text = String(ordinary ? raw.text || "" : raw.q_htext);
+        const directUrl = text.trim().replace(/^- [ \t]*/, "");
+        if (ordinary && mode !== "markdown" && !/\s/.test(directUrl) && missing(directUrl, index)) {
+          entries.push({ index, source: cleanupSourceKey(raw), card: true });
+          removableCardLinks++;
+          return;
         }
-        if (normalizedMode === "markdown" || normalizedMode === "all") {
-          const links = (Array.isArray(comment.markdownLinks) ? comment.markdownLinks : [])
-            .concat(getEmptyMarkdownLinks(comment.text));
-          const invalid = links.filter((link) => {
-            if (!link || isMarkdownCodePosition(comment.text, link.startIndex, link.endIndex)) return false;
-            if (link.empty) return true;
-            const parsed = __MN_COMMENT_DATA__.extractPureMarginNoteLink(link.url);
-            if (!parsed || /\/summary(?:\/|$)/i.test(parsed.url || "")) return false;
-            const state = getDatabaseNoteState(parsed.noteId, lookupCache);
-            if (state.state === "error") {
-              errors.push({ noteId: cardPlan.noteId, index: comment.index, message: state.message });
-              return false;
-            }
-            return state.state === "missing";
-          });
-          if (invalid.length > 0) {
-            cardPlan.markdown.push({ commentIndex: comment.index, links: invalid });
-            markdownLinks += invalid.length;
-          }
+        if (mode === "card") return;
+        const links = __MN_COMMENT_MARKDOWN_MNCommentManagerAddon__.cleanupMarkdownLinks(text)
+          .filter(link => link.empty || missing(link.url, index));
+        if (!links.length) return;
+        const next = stripInvalidLinks(text, links);
+        if (!next.trim() && merged) {
+          errors.push({ noteId, index, message: "已保留合并评论，清空正文会移除原卡片关联" });
+          return;
         }
+        entries.push({ index, source: cleanupSourceKey(raw), next, count: links.length, merged });
+        removableMarkdownLinks += links.length;
       });
-      if (cardPlan.cardIndices.length > 0 || cardPlan.markdown.length > 0) affectedCards += 1;
-      plans.push(cardPlan);
+      if (entries.length) affectedCards++;
+      plans.push({ noteId, entries });
     });
-    return {
-      mode: normalizedMode,
-      plans,
-      affectedCards,
-      removableCardLinks: cardLinks,
-      removableMarkdownLinks: markdownLinks,
-      failed: errors.length,
-      errors,
-    };
-  }
-
-  function invalidLinkCleanupSignature(scan) {
-    return JSON.stringify((scan && scan.plans || []).map((plan) => ({
-      noteId: plan.noteId,
-      cardIndices: plan.cardIndices,
-      markdown: plan.markdown.map((item) => ({
-        commentIndex: item.commentIndex,
-        links: item.links.map((link) => [link.startIndex, link.endIndex, link.url]),
-      })),
-    })));
+    const signature = JSON.stringify([mode, plans, errors.map(item => [item.noteId, item.index])]);
+    return { plans, signature, mode, affectedCards, removableCardLinks, removableMarkdownLinks,
+      failed: errors.length, errors, total: notes.length };
   }
 
   function previewInvalidLinkCleanupForNotes(notes, options) {
-    const targetNotes = normalizeNoteArray(notes, options && options.allowSingle === true ? options : { allowSingle: true });
-    const scan = scanInvalidLinkCleanup(targetNotes, options && options.mode, options);
-    return Object.assign({}, scan, { signature: invalidLinkCleanupSignature(scan), total: targetNotes.length });
+    const targetNotes = normalizeNoteArray(notes, Object.assign({ allowSingle: true }, options));
+    const { plans, ...summary } = scanInvalidLinkCleanup(targetNotes, normalizeInvalidLinkCleanupMode(options && options.mode));
+    return summary;
   }
 
   function clearInvalidLinksForNotes(notes, options) {
-    const targetNotes = normalizeNoteArray(notes, options);
-    const mode = options && options.mode ? options.mode : "card";
-    const before = scanInvalidLinkCleanup(targetNotes, mode, options);
-    if (options && options.expectedSignature && options.expectedSignature !== invalidLinkCleanupSignature(before)) {
+    const targetNotes = normalizeNoteArray(notes, Object.assign({ allowSingle: true }, options));
+    const before = scanInvalidLinkCleanup(targetNotes, normalizeInvalidLinkCleanupMode(options && options.mode));
+    if (!options || !options.expectedSignature || options.expectedSignature !== before.signature) {
       throw new Error("链接内容已变化，请重新预览后再试");
     }
-    const stats = {
-      total: targetNotes.length,
-      changed: 0,
-      affectedCards: before.affectedCards,
-      removedCardLinks: 0,
-      removedMarkdownLinks: 0,
-      failed: before.failed,
-      errors: before.errors.slice(),
-    };
+    const stats = { total: targetNotes.length, changed: 0, affectedCards: before.affectedCards,
+      removedCardLinks: 0, removedMarkdownLinks: 0, failed: before.failed, errors: before.errors.slice() };
     const changedNotes = [];
-    withUndoGrouping("清除失效链接", { notes: targetNotes }, () => {
-      before.plans.forEach((plan, planIndex) => {
+    if (before.affectedCards) withUndoGrouping("清除失效链接", { notes: targetNotes }, () => {
+      before.plans.forEach(({ noteId, entries }, planIndex) => {
         const note = targetNotes[planIndex];
-        try {
-          const removeIndices = plan.cardIndices.slice();
-          plan.markdown.slice().sort((a, b) => b.commentIndex - a.commentIndex).forEach((item) => {
-            const current = getSerializedComment(note, item.commentIndex);
-            if (!current) throw new Error(`评论 #${item.commentIndex} 已不存在`);
-            let nextText = String(current.text || "");
-            item.links.slice().sort((a, b) => b.startIndex - a.startIndex).forEach((link) => {
-              let start = link.startIndex, end = link.endIndex;
-              if (link.empty) {
-                const lineStart = nextText.lastIndexOf("\n", start - 1) + 1;
-                const newline = nextText.indexOf("\n", end);
-                const lineEnd = newline === -1 ? nextText.length : newline;
-                if (/^[ \t]*(?:[-+*][ \t]+|\d+[.)][ \t]+)?$/.test(nextText.slice(lineStart, start)) &&
-                    /^[ \t\r]*$/.test(nextText.slice(end, lineEnd))) {
-                  start = lineStart;
-                  end = newline === -1 ? lineEnd : newline + 1;
-                }
-              }
-              nextText = nextText.slice(0, start) + String(link.displayText || "") + nextText.slice(end);
-            });
-            if (!nextText.trim() && item.links.some(link => link.empty)) removeIndices.push(item.commentIndex);
-            else replaceCommentText(note, item.commentIndex, nextText, !!(current.capabilities && current.capabilities.isMarkdown));
-            stats.removedMarkdownLinks += item.links.length;
-          });
-          if (removeIndices.length > 0) removeCommentsByIndices(note, removeIndices);
-          stats.removedCardLinks += plan.cardIndices.length;
-          if (plan.cardIndices.length > 0 || plan.markdown.length > 0) {
-            refreshNote(note);
-            changedNotes.push(note);
-            stats.changed += 1;
+        let changed = false;
+        for (const item of entries.slice().reverse()) {
+          try {
+            const raw = requireComment(note, item.index);
+            if (cleanupSourceKey(raw) !== item.source) throw new Error("评论已变化，请重新预览");
+            if (item.card || !item.next.trim()) {
+              __MN_RICH_COMMENTS_MNCommentManagerAddon__.removeCheckedComment(note, item.index);
+            } else if (item.merged) {
+              replaceCommentText(note, item.index, item.next, !!raw.markdown);
+            } else {
+              __MN_RICH_COMMENTS_MNCommentManagerAddon__.rewriteTextComment(note, item.index, item.next);
+            }
+            changed = true;
+            if (item.card) stats.removedCardLinks++;
+            else stats.removedMarkdownLinks += item.count;
+          } catch (error) {
+            stats.failed++;
+            stats.errors.push({ noteId, index: item.index, message: error.message || String(error) });
+            break; // Remaining indices on this card may have shifted.
           }
-        } catch (error) {
-          stats.failed += 1;
-          stats.errors.push({ noteId: plan.noteId, message: error && error.message ? String(error.message) : String(error) });
         }
+        if (changed) { stats.changed++; changedNotes.push(note); }
+        if (entries.length) refreshNote(note);
       });
     });
     refreshNotebooksAfterCommentMutation(changedNotes);
-    if (stats.failed > 0 && typeof MNUtil !== "undefined" && MNUtil && typeof MNUtil.showHUD === "function") {
-      MNUtil.showHUD(`失效链接清理失败 ${stats.failed} 处，请检查失败卡片或撤销本次操作`);
+    if (stats.failed) {
+      stats.statusMessage = `已清除 ${stats.removedCardLinks + stats.removedMarkdownLinks} 条链接，${stats.failed} 处未完成，请检查失败卡片或撤销本次操作`;
+      if (typeof MNUtil !== "undefined" && typeof MNUtil.showHUD === "function") MNUtil.showHUD(stats.statusMessage);
     }
     return stats;
   }
@@ -1316,10 +1305,9 @@ var __MN_COMMENT_MUTATIONS__ = (function () {
     const sorted = normalizeIndexArray(indices).sort((a, b) => b - a);
     for (const index of sorted) {
       try {
-        const serialized = getSerializedComment(note, index);
-        requireCapability(serialized, "isHtml", `#${index} 不是 HTML 评论`);
         const raw = requireComment(note, index);
-        if (raw && !raw.html && raw.rtf && typeof __MN_COMMENT_RICH_FORMAT__ !== "undefined") {
+        if (raw.type !== "HtmlNote") throw new Error(`#${index} 不是 HTML 评论`);
+        if (raw.rtf) {
           const rich = __MN_COMMENT_RICH_FORMAT__.describe(raw);
           if (!rich.supported) {
             stats.failed += 1;
@@ -1330,8 +1318,8 @@ var __MN_COMMENT_MUTATIONS__ = (function () {
             });
             continue;
           }
-          const plainBody = String(raw.text || "").trim();
-          if (!plainBody) {
+          const plainBody = String(raw.text || "");
+          if (!plainBody.trim()) {
             stats.failed += 1;
             stats.errors.push({
               noteId: String(note.noteId || ""),
@@ -1340,22 +1328,7 @@ var __MN_COMMENT_MUTATIONS__ = (function () {
             });
             continue;
           }
-          const savedField = raw.field != null ? String(raw.field) : null;
-          const savedFieldLabel = raw.fieldLabel === true;
-          const rawNote = getRawNote(note);
-          if (savedField !== null && (!rawNote || typeof rawNote.setCommentField !== "function")) {
-            stats.failed += 1;
-            stats.errors.push({
-              noteId: String(note.noteId || ""),
-              index,
-              message: "已保留原富文本：当前版本无法保留字段信息",
-            });
-            continue;
-          }
           replaceCommentWithMarkdown(note, index, plainBody);
-          if (savedField !== null) {
-            rawNote.setCommentField(index, savedField, savedFieldLabel);
-          }
           stats.convertedComments += 1;
           continue;
         }
@@ -1383,32 +1356,95 @@ var __MN_COMMENT_MUTATIONS__ = (function () {
     }
   }
 
-  function moveCommentIndices(note, indices, targetIndex) {
-    const sorted = normalizeIndexArray(indices);
-    if (sorted.length === 0) throw new Error("先选择要移动的评论");
-    sorted.forEach((index) => requireComment(note, index));
+  function normalizeExistingIndices(indices, count) {
+    if (!Array.isArray(indices) || indices.some(value => {
+      const index = typeof value === "string" && /^\d+$/.test(value) ? Number(value) : value;
+      return !Number.isSafeInteger(index) || index < 0 || index >= count;
+    })) throw new Error("评论位置无效，请刷新后重新选择");
+    return normalizeIndexArray(indices);
+  }
 
+  function reorderRowKey(row) {
+    // Native dictionaries may be bridged as new objects on each read.
+    const fields = Object.keys(row).sort().map(key => [key, row[key]]);
+    return JSON.stringify(fields, (_key, value) =>
+      value && typeof value.base64Encoding === "function" ? value.base64Encoding() : value);
+  }
+
+  function applyCommentOrder(note, targetOrder, singleMove) {
+    const read = () => Array.from(note.comments || [], reorderRowKey);
+    const before = read();
+    const matches = (actual, expected) => actual.length === expected.length && expected.every((key, i) => key === actual[i]);
+    if (before.length !== targetOrder.length) throw new Error("评论数量已变化，请重新选择");
+    if (targetOrder.every((source, destination) => source === destination)) return;
+    const raw = getRawNote(note);
+    if (typeof raw.sortCommentsByNewIndices === "function") {
+      const destinations = new Array(before.length);
+      targetOrder.forEach((source, destination) => { destinations[source] = destination; });
+      let failure;
+      try { raw.sortCommentsByNewIndices(destinations); } catch (error) { failure = error; }
+      const actual = read();
+      if (!matches(actual, targetOrder.map(index => before[index]))) {
+        if (failure && matches(actual, before)) throw failure;
+        throw new Error("未能确认评论排序结果，请刷新检查或撤销");
+      }
+      return;
+    }
+
+    // Older hosts expose only a single move. Stop before another index can
+    // refer to the wrong row, and undo only the prefix we can still identify.
+    const order = before.map((_, i) => i);
+    const keys = () => order.map(index => before[index]);
+    const completed = [];
+    function move(from, to) {
+      const prior = keys();
+      order.splice(to, 0, order.splice(from, 1)[0]);
+      let failure;
+      try { moveSingleComment(note, from, to); } catch (error) { failure = error; }
+      const actual = read();
+      if (matches(actual, keys())) {
+        completed.push([from, to]);
+      } else if (matches(actual, prior)) {
+        order.splice(from, 0, order.splice(to, 1)[0]);
+        throw failure || new Error("未能确认评论移动，宿主未执行排序");
+      } else {
+        throw new Error("评论顺序出现意外变化，请刷新检查或撤销");
+      }
+      if (failure) throw failure;
+    }
+    try {
+      if (singleMove) move(singleMove[0], singleMove[1]);
+      else targetOrder.forEach((token, to) => {
+        if (order[to] !== token) move(order.indexOf(token, to), to);
+      });
+    } catch (error) {
+      while (completed.length) {
+        if (!matches(read(), keys())) throw new Error("评论顺序已变化，请刷新检查或撤销");
+        const [from, to] = completed.pop();
+        moveSingleComment(note, to, from);
+        order.splice(from, 0, order.splice(to, 1)[0]);
+        if (!matches(read(), keys())) throw new Error("评论顺序恢复未通过校验，请刷新检查或撤销");
+      }
+      throw error;
+    }
+  }
+
+  function moveCommentIndices(note, indices, targetIndex, allowInside = false) {
     const count = getCommentCount(note);
-    let target = parseInt(targetIndex, 10);
-    if (!Number.isFinite(target)) target = count;
-    target = Math.max(0, Math.min(count, target));
-    const min = sorted[0];
-    const max = sorted[sorted.length - 1];
-    if (target >= min && target <= max) {
-      throw new Error("不能把评论移动到所选范围内部");
-    }
-    if (max - min + 1 === sorted.length && target === max + 1) {
-      throw new Error("目标位置与当前位置相同");
-    }
-
-    if (target < min) {
-      sorted.forEach((index, offset) => moveSingleComment(note, index, target + offset));
-      return Array.from({ length: sorted.length }, (_, offset) => target + offset);
-    }
-    for (let i = sorted.length - 1; i >= 0; i -= 1) {
-      moveSingleComment(note, sorted[i], target - (sorted.length - i));
-    }
-    return Array.from({ length: sorted.length }, (_, offset) => target - sorted.length + offset);
+    const selected = normalizeExistingIndices(indices, count);
+    if (!selected.length) throw new Error("先选择要移动的评论");
+    const target = targetIndex === undefined ? count :
+      typeof targetIndex === "string" && /^\d+$/.test(targetIndex) ? Number(targetIndex) : targetIndex;
+    if (!Number.isSafeInteger(target) || target < 0 || target > count) throw new Error("评论移动位置无效");
+    const min = selected[0], max = selected[selected.length - 1];
+    if (!allowInside && target >= min && target <= max) throw new Error("不能把评论移动到所选范围内部");
+    if (!allowInside && max - min + 1 === selected.length && target === max + 1) throw new Error("目标位置与当前位置相同");
+    const chosen = new Set(selected);
+    const remaining = Array.from({ length: count }, (_, i) => i).filter(i => !chosen.has(i));
+    const destination = target - selected.filter(i => i < target).length;
+    const order = remaining.slice(0, destination).concat(selected, remaining.slice(destination));
+    applyCommentOrder(note, order, selected.length === 1 ? [min, destination] : null);
+    return selected.map((_, offset) => destination + offset);
   }
 
   function removeCommentIndices(note, indices) {
@@ -1458,20 +1494,24 @@ var __MN_COMMENT_MUTATIONS__ = (function () {
     });
   }
 
-  function normalizeVirtualTarget(targetIndex, sourceSnapshot) {
+  function normalizeVirtualTarget(targetIndex, sourceSnapshot, guarded) {
     const excerptPresent = !!(sourceSnapshot.excerpt && sourceSnapshot.excerpt.present);
     const total = sourceSnapshot.comments.length + (excerptPresent ? 1 : 0);
-    let target = parseInt(targetIndex, 10);
-    if (!Number.isFinite(target)) target = total;
+    const target = targetIndex === undefined ? total :
+      typeof targetIndex === "string" && /^\d+$/.test(targetIndex) ? Number(targetIndex) : targetIndex;
+    if (!Number.isSafeInteger(target) || (guarded && (target < 0 || target > total))) throw new Error("内容移动位置无效，请重新选择");
     return Math.max(0, Math.min(total, target));
   }
 
-  function moveContentSelection(noteId, selection, targetIndex) {
+  function moveContentSelection(noteId, selection, targetIndex, guard) {
     let virtualTarget = null;
     const result = executeContentSelection(noteId, selection, "移动内容", {
+      moveGuard: guard,
+      normalizeIndices: normalizeExistingIndices,
       preflight(_note, normalizedSelection, sourceSnapshot) {
+        verifyMoveSource(sourceSnapshot, guard);
         requireSelectionCommentsCapability(sourceSnapshot, normalizedSelection, "canMove");
-        virtualTarget = normalizeVirtualTarget(targetIndex, sourceSnapshot);
+        virtualTarget = normalizeVirtualTarget(targetIndex, sourceSnapshot, guard !== undefined);
         const excerptPresent = !!(sourceSnapshot.excerpt && sourceSnapshot.excerpt.present);
         const positions = getSelectionVirtualPositions(normalizedSelection, excerptPresent);
         if (virtualTarget >= positions[0] && virtualTarget <= positions[positions.length - 1]) {
@@ -1666,83 +1706,62 @@ var __MN_COMMENT_MUTATIONS__ = (function () {
     });
   }
 
+  function verifyMoveSource(snapshot, guard) {
+    if (guard === undefined) return;
+    const rules = __MN_COMMENT_MODULE_RULES__;
+    if (!guard || typeof guard.expectedRevision !== "string" ||
+        guard.expectedStructure !== rules.structureSignature(snapshot.comments) ||
+        guard.expectedRevision !== (snapshot.commentFold?.revision || "") ||
+        (guard.expectedExcerpt !== undefined && guard.expectedExcerpt !== rules.excerptMoveSignature(snapshot.excerpt))) {
+      const error = new Error("评论列表或摘录已变化，请刷新后重新选择");
+      error.code = "COMMENT_CHANGED";
+      throw error;
+    }
+  }
+
   function moveComments(noteId, indices, targetIndex, guard) {
     const note = getNoteOrThrow(noteId);
-    let expectedStructure = null;
     if (guard !== undefined) {
       const before = __MN_COMMENT_DATA__.getNoteSnapshot(note);
-      if (typeof guard.expectedStructure !== 'string' || !guard.expectedStructure || typeof guard.expectedRevision !== 'string' ||
-        !Array.isArray(indices) || indices.length !== 1 || !Number.isInteger(indices[0]) || indices[0] < 0 || indices[0] >= before.comments.length ||
-        !Number.isInteger(targetIndex) || targetIndex < 0 || targetIndex > before.comments.length) throw new Error('拖动移动参数无效');
-      if (__MN_COMMENT_MODULE_RULES__.structureSignature(before.comments) !== guard.expectedStructure ||
-        (guard.expectedRevision && before.commentFold?.revision !== guard.expectedRevision)) {
-        const error = new Error('评论列表已变化，请刷新后重新拖动'); error.code = 'COMMENT_CHANGED'; throw error;
-      }
-      requireCapability(before.comments[indices[0]], 'canMove', '当前评论不能移动');
-      const expected = before.comments.slice(), from = indices[0];
-      expected.splice(targetIndex > from ? targetIndex - 1 : targetIndex, 0, expected.splice(from, 1)[0]);
-      expectedStructure = __MN_COMMENT_MODULE_RULES__.structureSignature(expected.map((comment, index) => Object.assign({}, comment, { index })));
+      verifyMoveSource(before, guard);
+      if (!Number.isSafeInteger(targetIndex) || targetIndex < 0 || targetIndex > before.comments.length) throw new Error("评论移动位置无效");
+      normalizeExistingIndices(indices, before.comments.length).forEach(index =>
+        requireCapability(before.comments[index], "canMove", "当前评论不能移动"));
     }
-    let selectedIndices = [];
+    let selectedIndices;
     withUndoGrouping("移动评论", { note }, () => {
+      if (guard !== undefined) verifyMoveSource(__MN_COMMENT_DATA__.getNoteSnapshot(note), guard);
       selectedIndices = moveCommentIndices(note, indices, targetIndex);
       refreshNote(note);
     });
     refreshNotebookAfterCommentMutation(note);
-
     const snapshot = __MN_COMMENT_DATA__.getNoteSnapshot(note);
-    if (expectedStructure !== null && __MN_COMMENT_MODULE_RULES__.structureSignature(snapshot.comments) !== expectedStructure) {
-      throw new Error('未能确认评论移动结果，请刷新后检查');
-    }
     snapshot.selectedIndices = selectedIndices;
     return snapshot;
   }
 
-  // Module body selections can straddle the destination. Preserve their source order
-  // and every unselected comment rather than treating the entire span as selected.
-  function moveModuleBodyComments(noteId, indices, targetIndex) {
+  function moveModuleBodyComments(noteId, indices, targetIndex, guard) {
     const note = getNoteOrThrow(noteId);
-    const selected = normalizeIndexArray(indices), count = getCommentCount(note);
-    selected.forEach(index => requireComment(note, index));
-    if (!selected.length || !Number.isInteger(targetIndex) || targetIndex < 0 || targetIndex > count) throw new Error("正文移动位置无效");
-    const order = Array.from({ length: count }, (_, index) => index);
-    const remaining = order.filter(index => selected.indexOf(index) < 0);
-    const destination = targetIndex - selected.filter(index => index < targetIndex).length;
-    const targetOrder = remaining.slice(0, destination).concat(selected, remaining.slice(destination));
+    let selectedIndices;
     withUndoGrouping("移动模块正文", { note }, () => {
-      targetOrder.forEach((token, destinationIndex) => {
-        const sourceIndex = order.indexOf(token);
-        if (sourceIndex === destinationIndex) return;
-        moveSingleComment(note, sourceIndex, destinationIndex);
-        order.splice(destinationIndex, 0, order.splice(sourceIndex, 1)[0]);
-      });
+      if (guard !== undefined) verifyMoveSource(__MN_COMMENT_DATA__.getNoteSnapshot(note), guard);
+      selectedIndices = moveCommentIndices(note, indices, targetIndex, true);
       refreshNote(note);
     });
     refreshNotebookAfterCommentMutation(note);
     const snapshot = __MN_COMMENT_DATA__.getNoteSnapshot(note);
-    snapshot.selectedIndices = selected.map((_, index) => destination + index);
+    snapshot.selectedIndices = selectedIndices;
     return snapshot;
   }
 
   function reverseCommentIndices(noteId, indices) {
     const note = getNoteOrThrow(noteId);
-    const selected = Array.from(new Set(normalizeIndexArray(indices))).sort((a, b) => a - b);
+    const count = getCommentCount(note);
+    const selected = normalizeExistingIndices(indices, count);
     if (selected.length < 2) return { changed: false, selectedIndices: selected, noteId: getNoteId(note) };
-    const order = Array.from({ length: getCommentCount(note) }, (_, index) => index);
-    const targetOrder = order.slice();
-    selected.forEach((destinationIndex, step) => {
-      targetOrder[destinationIndex] = selected[selected.length - 1 - step];
-    });
-    // Rebuild the exact target order. Moving one item shifts the intervening
-    // comments, so processing only the selected indices can accidentally move
-    // unselected comments out of their original positions.
-    targetOrder.forEach((targetToken, destinationIndex) => {
-      const sourceIndex = order.indexOf(targetToken);
-      if (sourceIndex < 0 || sourceIndex === destinationIndex) return;
-      moveSingleComment(note, sourceIndex, destinationIndex);
-      const token = order.splice(sourceIndex, 1)[0];
-      order.splice(destinationIndex, 0, token);
-    });
+    const order = Array.from({ length: count }, (_, i) => i);
+    selected.forEach((destination, i) => { order[destination] = selected[selected.length - 1 - i]; });
+    applyCommentOrder(note, order);
     refreshNote(note);
     refreshNotebooksAfterCommentMutation(note);
     return { changed: true, selectedIndices: selected, noteId: getNoteId(note) };
@@ -1763,70 +1782,98 @@ var __MN_COMMENT_MUTATIONS__ = (function () {
     return __MN_COMMENT_DATA__.getNoteSnapshot(note);
   }
 
-  function countReverseLinks(noteId, indices) {
-    const note = getNoteOrThrow(noteId);
-    const sorted = normalizeIndexArray(indices);
-    const serializedComments = getSerializedComments(note);
-    let reverseCount = 0;
-    sorted.forEach((index) => {
-      const serialized = serializedComments.find((item) => item.index === index);
-      if (!serialized || !serialized.capabilities || !serialized.capabilities.canBidirectionalDelete) return;
-      const comment = note.comments && note.comments[index];
-      const link = __MN_COMMENT_DATA__.extractPureMarginNoteLink(comment && comment.text);
-      if (!link) return;
-      const targetNote = __MN_COMMENT_DATA__.getWrappedNoteById(link.noteId);
-      if (!targetNote || !Array.isArray(targetNote.comments)) return;
-      targetNote.comments.forEach((targetComment) => {
-        const reverseLink = __MN_COMMENT_DATA__.extractPureMarginNoteLink(targetComment && targetComment.text);
-        if (reverseLink && reverseLink.noteId === String(noteId).toUpperCase()) reverseCount += 1;
-      });
-    });
-    return reverseCount;
+  function changedLinkPlan(message = "链接已变化，请重新预览后再删除") {
+    const error = new Error(message);
+    error.code = "COMMENT_CHANGED";
+    return error;
   }
 
-  function deleteBidirectionalLinks(noteId, indices) {
-    const note = getNoteOrThrow(noteId);
-    const sorted = normalizeIndexArray(indices).sort((a, b) => b - a);
-    if (sorted.length === 0) throw new Error("先选择要删除的链接评论");
-
-    const sourceId = String(noteId || "").toUpperCase();
-    const serializedComments = getSerializedComments(note);
-    const invalid = sorted.filter((index) => {
-      const serialized = serializedComments.find((item) => item.index === index);
-      return !serialized || !serialized.capabilities || !serialized.capabilities.canBidirectionalDelete;
-    });
-    if (invalid.length > 0) {
-      throw new Error(`双向删除只适用于纯卡片链接，请取消选择 #${invalid.join(", #")}`);
+  function bidirectionalPlan(note, indices, expectedSelection) {
+    const data = __MN_COMMENT_DATA__;
+    const sourceId = getNoteId(note).toUpperCase();
+    const rows = note.comments;
+    if (!Array.isArray(rows)) throw new Error("无法读取当前卡片的评论");
+    let selected;
+    try { selected = normalizeExistingIndices(indices, rows.length); }
+    catch (error) { throw changedLinkPlan(error.message); }
+    if (!selected.length) throw new Error("先选择要删除的链接评论");
+    if (expectedSelection !== undefined && expectedSelection !== __MN_COMMENT_MODULE_RULES__.structureSignature(
+      data.getSelectedCommentRows(note, rows, selected))) throw changedLinkPlan();
+    const destinations = new Set();
+    const source = { note, entries: selected.map(index => {
+      const targetId = data.directCardLinkId(rows[index]);
+      if (!targetId) throw changedLinkPlan(`#${index} 已不是可双向删除的纯卡片链接`);
+      if (targetId !== sourceId) destinations.add(targetId);
+      return [index, reorderRowKey(rows[index])];
+    }) };
+    const targets = [];
+    for (const id of destinations) {
+      const target = data.getWrappedNoteById(id);
+      if (!target && getDatabaseNoteState(id).state === "missing") continue;
+      const comments = target && target.comments;
+      if (!Array.isArray(comments)) throw new Error("无法核对目标卡片的反向链接，请刷新后重试");
+      const entries = [];
+      comments.forEach((row, index) => {
+        if (data.directCardLinkId(row) === sourceId) entries.push([index, reorderRowKey(row)]);
+      });
+      if (entries.length) targets.push({ note: target, entries });
     }
-    const reverseTargets = [];
-    sorted.forEach((index) => {
-      const comment = note.comments && note.comments[index];
-      const link = __MN_COMMENT_DATA__.extractPureMarginNoteLink(comment && comment.text);
-      if (!link) return;
-      const targetNote = __MN_COMMENT_DATA__.getWrappedNoteById(link.noteId);
-      if (!targetNote || !Array.isArray(targetNote.comments)) return;
-      const reverseIndices = [];
-      targetNote.comments.forEach((targetComment, targetIndex) => {
-        const reverseLink = __MN_COMMENT_DATA__.extractPureMarginNoteLink(targetComment && targetComment.text);
-        if (reverseLink && reverseLink.noteId === sourceId) reverseIndices.push(targetIndex);
-      });
-      if (reverseIndices.length > 0) reverseTargets.push({ targetNote, reverseIndices });
-    });
+    const signature = JSON.stringify([sourceId, source.entries, targets.map(group => [getNoteId(group.note), group.entries])]);
+    return { source, targets, signature, reverseCount: targets.reduce((sum, group) => sum + group.entries.length, 0) };
+  }
 
-    withUndoGrouping("删除双向链接评论", { note }, () => {
-      sorted.forEach((index) => removeSingleComment(note, index));
-      reverseTargets.forEach((item) => {
-        normalizeIndexArray(item.reverseIndices).sort((a, b) => b - a)
-          .forEach((index) => removeSingleComment(item.targetNote, index));
-        refreshNote(item.targetNote);
-      });
-      refreshNote(note);
-    });
-    refreshNotebooksAfterCommentMutation([note].concat(reverseTargets.map((item) => item.targetNote)));
+  function previewBidirectionalLinks(noteId, indices, expectedSelection) {
+    const { reverseCount, signature } = bidirectionalPlan(getNoteOrThrow(noteId), indices, expectedSelection);
+    return { reverseCount, signature };
+  }
 
-    const reverseCount = reverseTargets.reduce((sum, item) => sum + item.reverseIndices.length, 0);
-    MNUtil.showHUD(`已删除 ${sorted.length} 条链接评论，并清理 ${reverseCount} 条反向链接`);
-    return __MN_COMMENT_DATA__.getNoteSnapshot(note);
+  function countReverseLinks(noteId, indices) {
+    return previewBidirectionalLinks(noteId, indices).reverseCount;
+  }
+
+  function deleteBidirectionalLinks(noteId, indices, expectedSignature, expectedSelection) {
+    if (typeof expectedSignature !== "string" || !expectedSignature) throw changedLinkPlan();
+    const note = getNoteOrThrow(noteId);
+    const touched = new Set();
+    let removedSource = 0, removedReverse = 0;
+    try {
+      withUndoGrouping("删除双向链接评论", { note }, () => {
+        const { source, targets, signature } = bidirectionalPlan(note, indices, expectedSelection);
+        if (signature !== expectedSignature) throw changedLinkPlan();
+        const groups = [...targets, source];
+        try {
+          for (const group of groups) {
+            const read = () => Array.from(group.note.comments, reorderRowKey);
+            const expected = read();
+            if (group.entries.some(([index, key]) => expected[index] !== key)) throw changedLinkPlan();
+            for (const [index] of group.entries.slice().reverse()) {
+              touched.add(group.note);
+              let failure;
+              try { removeSingleComment(group.note, index); } catch (error) { failure = error; }
+              expected.splice(index, 1);
+              const actual = read();
+              if (actual.length !== expected.length || expected.some((key, i) => actual[i] !== key)) {
+                throw failure || new Error("宿主未确认删除结果");
+              }
+              if (group === source) removedSource++;
+              else removedReverse++;
+            }
+          }
+        } finally {
+          touched.forEach(refreshNote);
+        }
+      });
+    } catch (error) {
+      if (!touched.size) throw error;
+      throw changedLinkPlan(`已核实删除 ${removedSource} 条所选链接、${removedReverse} 条反向链接。${error.message || error}，请刷新后重新检查`);
+    } finally {
+      refreshNotebooksAfterCommentMutation(Array.from(touched));
+    }
+    const statusMessage = `已删除 ${removedSource} 条链接评论，并清理 ${removedReverse} 条反向链接`;
+    MNUtil.showHUD(statusMessage);
+    const snapshot = __MN_COMMENT_DATA__.getNoteSnapshot(note);
+    snapshot.statusMessage = statusMessage;
+    return snapshot;
   }
 
   function mergeTextComments(noteId, indices, text, markdown) {
@@ -1953,16 +2000,21 @@ var __MN_COMMENT_MUTATIONS__ = (function () {
     return __MN_COMMENT_DATA__.getNoteSnapshot(note);
   }
 
-  function convertHtmlCommentsToMarkdown(noteId, indices) {
+  function convertHtmlCommentsToMarkdown(noteId, indices, expectedSelection) {
     const note = getNoteOrThrow(noteId);
-    const sorted = normalizeIndexArray(indices);
-    if (sorted.length === 0) throw new Error("先选择要转换的 HTML 评论");
-
-    const serializedComments = getSerializedComments(note);
-    const htmlIndices = sorted.filter((index) => {
-      const serialized = serializedComments.find((item) => item.index === index);
-      return serialized && serialized.capabilities && serialized.capabilities.isHtml;
-    });
+    const raw = Array.from(getRawNote(note).comments || []);
+    let sorted;
+    try { sorted = normalizeExistingIndices(indices, raw.length); }
+    catch (error) { if (expectedSelection !== undefined) error.code = "COMMENT_CHANGED"; throw error; }
+    if (!sorted.length) throw new Error("先选择要转换的 HTML 评论");
+    if (expectedSelection !== undefined && (!Array.isArray(expectedSelection) ||
+        expectedSelection.length !== sorted.length || sorted.some((index, i) =>
+          expectedSelection[i] !== __MN_COMMENT_HTML__.revision(raw[index], index)))) {
+      const error = new Error("所选 HTML 评论已变化，请重新选择后转换");
+      error.code = "COMMENT_CHANGED";
+      throw error;
+    }
+    const htmlIndices = sorted.filter(index => raw[index]?.type === "HtmlNote");
     if (htmlIndices.length === 0) throw new Error("所选评论中没有 HTML 评论");
 
     const stats = {
@@ -2095,32 +2147,43 @@ var __MN_COMMENT_MUTATIONS__ = (function () {
     return true;
   }
 
-  function copyContentText(noteId, selection) {
+  function readClipboardSelection(noteId, selection, guard, imageOnly = false) {
     const note = getNoteOrThrow(noteId);
-    const snapshot = __MN_COMMENT_DATA__.getNoteSnapshot(note);
-    const normalizedSelection = normalizeContentSelection(selection, snapshot.comments.length);
-    const parts = [];
-    let skippedCount = 0;
-
-    if (normalizedSelection.excerptSelected) {
-      const excerpt = snapshot.excerpt || {};
-      if (!excerpt.present) throw new Error("当前卡片已没有原生摘录，请刷新后重试");
-      if (excerpt.present && excerpt.capabilities && excerpt.capabilities.canCopyText && String(excerpt.text || "").trim()) {
-        parts.push(String(excerpt.text));
-      } else {
-        skippedCount += 1;
-      }
+    const data = __MN_COMMENT_DATA__;
+    const raw = data.getRawComments(note);
+    let selected;
+    try { selected = normalizeContentSelection(selection, raw.length, normalizeExistingIndices); }
+    catch (error) {
+      if (guard) error.code = "COMMENT_CHANGED";
+      throw error;
     }
-    normalizedSelection.commentIndices.forEach((index) => {
-      const comment = snapshot.comments.find((item) => item.index === index);
-      if (comment && comment.capabilities && comment.capabilities.canCopyText && String(comment.text || comment.htmlText || "").trim()) {
-        parts.push(String(comment.text || comment.htmlText));
-      } else {
-        skippedCount += 1;
-      }
-    });
-    if (parts.length === 0) throw new Error("所选内容没有可复制的文本");
+    if (imageOnly && selected.commentIndices.length + Number(selected.excerptSelected) !== 1) throw new Error("复制图片时只能选择 1 项图片内容");
+    const rows = data.getSelectedCommentRows(note, raw, selected.commentIndices);
+    let excerpt = null, excerptMedia = null;
+    if (selected.excerptSelected) {
+      const type = data.getExcerptType(note);
+      excerptMedia = data.getExcerptMediaData(note, type);
+      excerpt = data.getExcerptState(note, type, excerptMedia);
+    }
+    if (guard && (guard.expectedSelection !== __MN_COMMENT_MODULE_RULES__.structureSignature(rows) ||
+        (excerpt && guard.expectedExcerpt !== __MN_COMMENT_MODULE_RULES__.excerptMoveSignature(excerpt)))) {
+      const error = new Error("所选内容已变化，请重新选择后复制");
+      error.code = "COMMENT_CHANGED";
+      throw error;
+    }
+    if (excerpt && !excerpt.present) throw new Error("当前卡片已没有原生摘录，请刷新后重试");
+    return { rows, excerpt, excerptMedia };
+  }
 
+  function copyContentText(noteId, selection, guard) {
+    const { rows, excerpt } = readClipboardSelection(noteId, selection, guard);
+    const parts = [];
+    if (excerpt?.capabilities.canCopyText) parts.push(excerpt.text);
+    for (const row of rows) {
+      if (row.text.trim()) parts.push(row.text);
+    }
+    if (!parts.length) throw new Error("所选内容没有可复制的文本");
+    const skippedCount = rows.length + (excerpt ? 1 : 0) - parts.length;
     MNUtil.copy(parts.join("\n\n"));
     const statusMessage = skippedCount > 0
       ? `已复制 ${parts.length} 项文本，跳过 ${skippedCount} 项无文本内容`
@@ -2129,43 +2192,25 @@ var __MN_COMMENT_MUTATIONS__ = (function () {
     return { copiedCount: parts.length, skippedCount, statusMessage };
   }
 
-  function copyCommentImage(noteId, index) {
-    const note = getNoteOrThrow(noteId);
-    const commentIndex = parseInt(index, 10);
-    if (!Number.isFinite(commentIndex) || commentIndex < 0) throw new Error("评论位置无效，请刷新后再试");
-    const serialized = getSerializedComment(note, commentIndex);
-    requireCapability(serialized, "canCopyImage", `#${commentIndex} 没有可复制的图片`);
-    const rawComment = requireComment(note, commentIndex);
-    const imageHash = serialized.imageHash ||
-      (rawComment && rawComment.paint) ||
-      (rawComment && rawComment.q_hpic && rawComment.q_hpic.paint);
-    const imageData = imageHash ? MNUtil.getMediaByHash(imageHash) : null;
-    if (!imageData) throw new Error("没有读取到图片数据，请刷新后再试");
-    MNUtil.copyImage(imageData);
-    MNUtil.showHUD("图片已复制");
+  function copyCommentImage(noteId, index, guard) {
+    copyContentImage(noteId, { commentIndices: [index] }, guard);
     return true;
   }
 
-  function copyContentImage(noteId, selection) {
-    const note = getNoteOrThrow(noteId);
-    const snapshot = __MN_COMMENT_DATA__.getNoteSnapshot(note);
-    const normalizedSelection = normalizeContentSelection(selection, snapshot.comments.length);
-    const selectedCount = normalizedSelection.commentIndices.length + (normalizedSelection.excerptSelected ? 1 : 0);
-    if (selectedCount !== 1) throw new Error("复制图片时只能选择 1 项图片内容");
-
-    if (!normalizedSelection.excerptSelected) {
-      copyCommentImage(noteId, normalizedSelection.commentIndices[0]);
-      return { copiedExcerpt: false, statusMessage: "图片已复制" };
+  function copyContentImage(noteId, selection, guard) {
+    const { rows, excerpt, excerptMedia } = readClipboardSelection(noteId, selection, guard, true);
+    let image = excerptMedia;
+    if (excerpt) {
+      if (!excerpt.capabilities.canCopyImage) throw new Error("当前摘录没有可复制的图片");
+    } else {
+      if (!rows[0].canCopyImage) throw new Error(`#${rows[0].index} 没有可复制的图片`);
+      image = MNUtil.getMediaByHash(rows[0].imageHash);
     }
-    const excerpt = snapshot.excerpt || {};
-    if (!excerpt.present || excerpt.type !== "image" || !excerpt.capabilities || !excerpt.capabilities.canCopyImage) {
-      throw new Error("所选原生摘录不是可复制的图片摘录");
-    }
-    const imageData = __MN_COMMENT_DATA__.getExcerptMediaData(note, "image");
-    if (!imageData) throw new Error("没有读取到摘录图片数据，请刷新后再试");
-    MNUtil.copyImage(imageData);
-    MNUtil.showHUD("摘录图片已复制");
-    return { copiedExcerpt: true, statusMessage: "摘录图片已复制" };
+    if (!image) throw new Error("没有读取到图片数据，请刷新后再试");
+    MNUtil.copyImage(image, __MN_COMMENT_DATA__.imagePasteboardType(image));
+    const statusMessage = excerpt ? "摘录图片已复制" : "图片已复制";
+    MNUtil.showHUD(statusMessage);
+    return { copiedExcerpt: !!excerpt, statusMessage };
   }
 
   function getStudyController(window) {
@@ -2211,121 +2256,196 @@ var __MN_COMMENT_MUTATIONS__ = (function () {
     throw new Error("当前版本无法新增卡片链接，请更新 MarginNote 后再试");
   }
 
-  function getReverseLinkIndices(note, sourceNoteId) {
-    const sourceId = String(sourceNoteId || "").toUpperCase();
-    if (!note || !sourceId || !Array.isArray(note.comments)) return [];
+  function reverseLinkPositions(rows, sourceId) {
+    if (!Array.isArray(rows)) throw new Error("无法读取目标卡片的反向链接");
     const indices = [];
-    note.comments.forEach((comment, index) => {
-      const link = __MN_COMMENT_DATA__.extractPureMarginNoteLink(comment && comment.text);
-      if (link && link.noteId === sourceId) indices.push(index);
+    rows.forEach((row, index) => {
+      if (__MN_COMMENT_DATA__.directCardLinkId(row) === sourceId) indices.push(index);
     });
     return indices;
   }
 
-  function updateLinkCommentFromClipboard(noteId, index) {
-    const note = getNoteOrThrow(noteId);
-    const commentIndex = parseInt(index, 10);
-    if (!Number.isFinite(commentIndex) || commentIndex < 0) {
-      throw new Error("评论位置无效，请刷新后再试");
+  function removeVerifiedBacklink(note, index, key) {
+    const rows = note.comments;
+    if (!rows[index] || reorderRowKey(rows[index]) !== key) throw changedLinkPlan("反向链接已变化，请刷新后重试");
+    const expected = rows.map(reorderRowKey);
+    expected.splice(index, 1);
+    let failure;
+    try { removeSingleComment(note, index); } catch (error) { failure = error; }
+    const after = note.comments;
+    if (after.length !== expected.length || expected.some((key, i) => reorderRowKey(after[i]) !== key)) {
+      throw failure || new Error("宿主未确认反向链接的删除结果");
     }
+  }
 
-    const serialized = getSerializedComment(note, commentIndex);
-    requireCapability(serialized, "canUpdateLink", `#${commentIndex} 不是可更新的卡片链接`);
-    const clipboardUrl = String(MNUtil.clipboardText || "").trim();
-    const nextLink = __MN_COMMENT_DATA__.extractPureMarginNoteLink(clipboardUrl);
+  function updateLinkCommentFromClipboard(noteId, index, expectedSelection) {
+    const note = getNoteOrThrow(noteId);
+    const data = __MN_COMMENT_DATA__;
+    const sourceId = getNoteId(note).toUpperCase();
+    const nextLink = data.extractPureMarginNoteLink(MNUtil.clipboardText);
     if (!nextLink) throw new Error("剪贴板中没有有效的 MarginNote 卡片链接");
-    if (String(serialized.linkedNoteId || "") === nextLink.noteId) throw new Error("链接未修改");
+    const touched = new Set();
+    let hasReverse = false;
+    try {
+      withUndoGrouping("更新链接", { note }, () => {
+        const rows = note.comments;
+        let i;
+        try { [i] = normalizeExistingIndices([index], rows.length); }
+        catch (error) { throw changedLinkPlan(error.message); }
+        const original = rows[i];
+        const oldLink = original.type === "TextNote" && !original.rtf && data.extractPureMarginNoteLink(original.text);
+        if (!oldLink || (expectedSelection !== undefined && expectedSelection !==
+          __MN_COMMENT_MODULE_RULES__.structureSignature(data.getSelectedCommentRows(note, rows, [i])))) {
+          throw changedLinkPlan("这条链接评论已变化，请刷新后重试");
+        }
+        if (oldLink.noteId === nextLink.noteId) throw new Error("链接未修改");
+        const next = nextLink.noteId === sourceId ? note : data.getWrappedNoteById(nextLink.noteId);
+        if (!next) throw new Error("剪贴板链接对应的卡片不存在或无法读取");
+        let old, oldRows, reverse = [];
+        if (oldLink.noteId !== sourceId && data.directCardLinkId(original)) {
+          old = data.getWrappedNoteById(oldLink.noteId);
+          if (old) {
+            oldRows = old.comments;
+            reverse = reverseLinkPositions(oldRows, sourceId);
+          }
+          else if (getDatabaseNoteState(oldLink.noteId).state !== "missing") throw new Error("无法核对原目标卡片，请刷新后重试");
+        }
+        hasReverse = reverse.length > 0;
+        const keepOld = hasReverse && rows.some((row, j) => j !== i && data.directCardLinkId(row) === oldLink.noteId);
+        const removals = keepOld ? [] : reverse.map(j => [j, reorderRowKey(oldRows[j])]).reverse();
+        let stagedIndex = -1, stagedKey;
+        if (hasReverse && nextLink.noteId !== sourceId && !reverseLinkPositions(next.comments, sourceId).length) {
+          const before = next.comments.map(reorderRowKey);
+          touched.add(next);
+          let failure;
+          try { appendNoteLink(next, note); } catch (error) { failure = error; }
+          const after = next.comments;
+          if (after.length !== before.length + 1 || data.directCardLinkId(after[before.length]) !== sourceId ||
+              before.some((key, j) => reorderRowKey(after[j]) !== key)) {
+            throw failure || new Error("新目标的反向链接未通过写入校验，请刷新后检查");
+          }
+          stagedIndex = before.length;
+          stagedKey = reorderRowKey(after[stagedIndex]);
+        }
+        const rewrite = value => __MN_RICH_COMMENTS_MNCommentManagerAddon__.rewriteTextComment(note, i, value, original.markdown === true);
+        let rewritten = false, removed = 0;
+        try {
+          if (!note.comments[i] || reorderRowKey(note.comments[i]) !== reorderRowKey(original)) throw changedLinkPlan("源链接在更新前已变化");
+          touched.add(note);
+          rewrite(nextLink.url);
+          rewritten = true;
+          if (removals.length) {
+            touched.add(old);
+            for (const [j, key] of removals) {
+              removeVerifiedBacklink(old, j, key);
+              removed++;
+            }
+          }
+        } catch (error) {
+          // Roll back only while the old relationship still exists and the source row can be identified.
+          try {
+            if (rewritten && (!old || !reverseLinkPositions(old.comments, sourceId).length || note.comments[i]?.text !== nextLink.url)) throw error;
+            if (rewritten) rewrite(original.text);
+            if (note.comments[i]?.text !== original.text) throw error;
+            if (stagedIndex >= 0) removeVerifiedBacklink(next, stagedIndex, stagedKey);
+          } catch (_) {
+            throw changedLinkPlan(`更新中断，无法确认完整恢复，请检查源卡和目标卡：${error.message || error}`);
+          }
+          throw changedLinkPlan(`更新未完成，源链接已保留${removed ? `，旧目标已清理 ${removed} 条重复反向链接` : ""}：${error.message || error}`);
+        }
+      });
+    } finally {
+      touched.forEach(refreshNote);
+      refreshNotebooksAfterCommentMutation(Array.from(touched));
+    }
+    const snapshot = data.getNoteSnapshot(note);
+    snapshot.statusMessage = hasReverse ? "链接及反向链接已更新" : "链接已更新";
+    return snapshot;
+  }
 
-    const rawComment = requireComment(note, commentIndex);
-    const oldTarget = __MN_COMMENT_DATA__.getWrappedNoteById(serialized.linkedNoteId);
-    const newTarget = __MN_COMMENT_DATA__.getWrappedNoteById(nextLink.noteId);
-    if (!newTarget) throw new Error("剪贴板链接对应的卡片不存在");
+  function readKeepFirstCard(note) {
+    const rows = getRawNote(note).comments;
+    if (!Array.isArray(rows)) throw new Error("无法读取原始评论，请刷新后重试");
+    return {
+      id: getNoteId(note),
+      excerpt: rows.length > 0 && __MN_COMMENT_DATA__.hasKeepFirstExcerpt(note),
+      keys: rows.map(reorderRowKey),
+    };
+  }
 
-    const reverseIndices = serialized.type === "linkComment"
-      ? getReverseLinkIndices(oldTarget, noteId)
-      : [];
-    const shouldPreserveReverseLink = reverseIndices.length > 0;
+  function sameKeepFirstCard(current, expected) {
+    return current.id === expected?.id && current.excerpt === expected.excerpt &&
+      current.keys.length === expected.keys.length && current.keys.every((key, i) => key === expected.keys[i]);
+  }
 
-    withUndoGrouping("更新链接", { notes: [note, oldTarget, newTarget].filter(Boolean) }, () => {
-      rawComment.text = clipboardUrl;
-      if (shouldPreserveReverseLink) {
-        removeCommentsByIndices(oldTarget, reverseIndices);
-        if (getReverseLinkIndices(newTarget, noteId).length === 0) appendNoteLink(newTarget, note);
-        refreshNote(oldTarget);
-        refreshNote(newTarget);
+  function previewKeepFirstForNotes(notes, options) {
+    const cards = uniqueMutationNoteIds(notes, options).map(id => readKeepFirstCard(getNoteOrThrow(id)));
+    const expected = options?.expectedSignature;
+    if (expected !== undefined && (!Array.isArray(expected) || expected.length !== cards.length ||
+        !cards.every((card, i) => sameKeepFirstCard(card, expected[i])))) throw new Error("卡片内容已变化，请重新确认保留范围");
+    const preview = { total: cards.length, excerptCards: 0, noExcerptCards: 0, noCommentCards: 0, removableComments: 0, signature: cards };
+    for (const card of cards) {
+      if (!card.keys.length) preview.noCommentCards++;
+      else {
+        if (card.excerpt) preview.excerptCards++;
+        else preview.noExcerptCards++;
+        preview.removableComments += card.keys.length - (card.excerpt ? 0 : 1);
       }
-      refreshNote(note);
-    });
-    refreshNotebooksAfterCommentMutation([note, oldTarget, newTarget]);
+    }
+    return preview;
+  }
 
-    MNUtil.showHUD(shouldPreserveReverseLink ? "链接及反向链接已更新" : "链接已更新");
-    return __MN_COMMENT_DATA__.getNoteSnapshot(note);
+  function countVerifiedSuffixRemovals(before, after, keep) {
+    if (after.length > before.length || after.length < keep || (keep && before[0] !== after[0])) return null;
+    let cursor = keep;
+    for (let i = keep; i < after.length; i++) {
+      while (cursor < before.length && before[cursor] !== after[i]) cursor++;
+      if (cursor === before.length) return null;
+      cursor++;
+    }
+    return before.length - after.length;
   }
 
   function keepFirstContentForNotes(notes, options) {
-    const sourceNotes = Array.isArray(notes) ? notes : [];
-    const seen = new Set();
-    const targetNotes = [];
-
-    sourceNotes.forEach((candidate) => {
-      if (!candidate || !candidate.noteId) return;
-      const noteId = String(candidate.noteId || "").trim();
-      if (!noteId || seen.has(noteId)) return;
-      seen.add(noteId);
-      targetNotes.push(candidate);
-    });
-
-    if (targetNotes.length < ((options && options.allowSingle === true) ? 1 : 2)) throw new Error("请先选择卡片");
-
-    const stats = {
-      total: targetNotes.length,
-      changed: 0,
-      excerptCleared: 0,
-      keptFirst: 0,
-      noComment: 0,
-      removedComments: 0,
-      failed: 0,
-      errors: [],
-    };
-    const changedNotes = [];
-
-    withUndoGrouping("批量保留第一条内容", { notes: targetNotes }, () => {
-      targetNotes.forEach((note) => {
+    const preview = previewKeepFirstForNotes(notes, options);
+    const stats = { total: preview.total, changed: 0, excerptCleared: 0, keptFirst: 0, noComment: 0, removedComments: 0, failed: 0, errors: [] };
+    if (!preview.removableComments) {
+      stats.noComment = stats.total;
+      MNUtil.showHUD("所选卡片没有需要删除的评论");
+      return stats;
+    }
+    const touched = [];
+    withUndoGrouping("批量保留第一条内容", { notes }, () => {
+      const plan = previewKeepFirstForNotes(notes, { ...options, expectedSignature: preview.signature });
+      for (const card of plan.signature) {
+        const keep = card.excerpt ? 0 : 1;
+        if (card.keys.length <= keep) { stats.noComment++; continue; }
         try {
-          const commentCount = getCommentCount(note);
-          if (commentCount <= 0) {
-            stats.noComment += 1;
-            return;
-          }
-
-          const indices = noteHasExcerpt(note)
-            ? Array.from({ length: commentCount }, (_, index) => index)
-            : Array.from({ length: Math.max(0, commentCount - 1) }, (_, index) => index + 1);
-
-          if (indices.length <= 0) {
-            stats.noComment += 1;
-            return;
-          }
-
-          removeCommentsByIndices(note, indices);
-          refreshNote(note);
-          changedNotes.push(note);
-          stats.changed += 1;
-          stats.removedComments += indices.length;
-          if (noteHasExcerpt(note)) stats.excerptCleared += 1;
-          else stats.keptFirst += 1;
+          const note = getNoteOrThrow(card.id);
+          if (!sameKeepFirstCard(readKeepFirstCard(note), card)) throw new Error("卡片内容已变化，请重新确认");
+          const indices = Array.from({ length: card.keys.length - keep }, (_, i) => i + keep);
+          touched.push(note);
+          let writeError;
+          try { removeCommentsByIndices(note, indices); } catch (error) { writeError = error; }
+          const fresh = getNoteOrThrow(card.id);
+          const rows = getRawNote(fresh).comments;
+          if (!Array.isArray(rows) || card.excerpt !== __MN_COMMENT_DATA__.hasKeepFirstExcerpt(fresh)) throw new Error("主摘录或评论列表未通过回读校验");
+          const removed = countVerifiedSuffixRemovals(card.keys, rows.map(reorderRowKey), keep);
+          if (removed === null) throw new Error("保留内容或评论顺序未通过回读校验");
+          stats.removedComments += removed;
+          if (removed !== indices.length) throw writeError || new Error(`只核实删除 ${removed}/${indices.length} 条评论`);
+          stats.changed++;
+          if (card.excerpt) stats.excerptCleared++;
+          else stats.keptFirst++;
         } catch (error) {
-          stats.failed += 1;
-          stats.errors.push({
-            noteId: String(note && note.noteId || ""),
-            message: error && error.message ? error.message : String(error),
-          });
+          stats.failed++;
+          stats.errors.push({ noteId: card.id, message: error.message || String(error) });
         }
-      });
+      }
+      touched.forEach(refreshNote);
     });
-    refreshNotebooksAfterCommentMutation(changedNotes);
-
-    MNUtil.showHUD(`已处理 ${stats.changed}/${stats.total} 张卡片，删除 ${stats.removedComments} 条评论`);
+    refreshNotebooksAfterCommentMutation(touched);
+    MNUtil.showHUD(`已处理 ${stats.changed}/${stats.total} 张卡片，删除 ${stats.removedComments} 条评论${stats.failed ? `，失败 ${stats.failed} 张` : ""}`);
     return stats;
   }
 
@@ -2387,42 +2507,70 @@ var __MN_COMMENT_MUTATIONS__ = (function () {
     return stats;
   }
 
+  function readCardTitle(note) {
+    const title = getRawNote(note).noteTitle;
+    if (title == null) return "";
+    if (typeof title !== "string") throw new Error("无法读取卡片标题，请刷新后重试");
+    return title;
+  }
+
+  function uniqueMutationNoteIds(notes, options) {
+    const ids = new Map();
+    for (const note of Array.isArray(notes) ? notes : []) {
+      const id = getNoteId(note);
+      if (!id) throw new Error("卡片已变化，请重新选择");
+      if (!ids.has(id.toUpperCase())) ids.set(id.toUpperCase(), id);
+    }
+    if (ids.size < (options?.allowSingle === true ? 1 : 2)) throw new Error("请先选择卡片");
+    return Array.from(ids.values());
+  }
+
+  function titleClearPlan(notes, options) {
+    const entries = uniqueMutationNoteIds(notes, options).map(id => {
+      const note = getNoteOrThrow(id);
+      return { id, note, title: readCardTitle(note) };
+    });
+    const signature = JSON.stringify(entries.map(({ id, title }) => [id.toUpperCase(), title]));
+    if (options?.expectedSignature !== undefined && signature !== options.expectedSignature) {
+      throw new Error("卡片标题已变化，请重新确认后再清空");
+    }
+    return { entries, signature };
+  }
+
+  function previewTitleClearForNotes(notes, options) {
+    const { entries, signature } = titleClearPlan(notes, options);
+    const titledCards = entries.filter(entry => entry.title !== "").length;
+    return { total: entries.length, titledCards, blankTitleCards: entries.length - titledCards, signature };
+  }
+
   function clearAllTitlesForNotes(notes, options) {
-    const targetNotes = normalizeNoteArray(notes, options);
-    const stats = {
-      total: targetNotes.length,
-      changed: 0,
-      blankTitle: 0,
-      failed: 0,
-      errors: [],
-    };
+    const preview = previewTitleClearForNotes(notes, options);
+    const stats = { total: preview.total, changed: 0, blankTitle: preview.blankTitleCards, failed: 0, errors: [] };
+    if (!preview.titledCards) {
+      MNUtil.showHUD("所选卡片的标题均为空");
+      return stats;
+    }
     const changedNotes = [];
-
-    withUndoGrouping("批量清空标题", { notes: targetNotes }, () => {
-      targetNotes.forEach((note) => {
+    withUndoGrouping("批量清空标题", { notes }, () => {
+      const { entries } = titleClearPlan(notes, { ...options, expectedSignature: preview.signature });
+      for (const { id, note, title } of entries) {
+        if (!title) continue;
         try {
-          const currentTitle = String(note.noteTitle || "").trim();
-          if (!currentTitle) {
-            stats.blankTitle += 1;
-            return;
-          }
-
-          note.noteTitle = "";
-          refreshNote(note);
+          if (readCardTitle(note) !== title) throw new Error("卡片标题已变化，请重新确认");
+          let writeError;
+          try { getRawNote(note).noteTitle = ""; } catch (error) { writeError = error; }
+          if (readCardTitle(getNoteOrThrow(id)) !== "") throw writeError || new Error("宿主未确认清空卡片标题");
           changedNotes.push(note);
-          stats.changed += 1;
+          stats.changed++;
+          refreshNote(note);
         } catch (error) {
-          stats.failed += 1;
-          stats.errors.push({
-            noteId: String(note && note.noteId || ""),
-            message: error && error.message ? error.message : String(error),
-          });
+          stats.failed++;
+          stats.errors.push({ noteId: id, message: error.message || String(error) });
         }
-      });
+      }
     });
     refreshNotebooksAfterCommentMutation(changedNotes);
-
-    MNUtil.showHUD(`已清空 ${stats.changed}/${stats.total} 张卡片的标题`);
+    MNUtil.showHUD(`已清空 ${stats.changed}/${stats.total} 张卡片的标题${stats.failed ? `，失败 ${stats.failed} 张` : ""}`);
     return stats;
   }
 
@@ -2612,6 +2760,7 @@ var __MN_COMMENT_MUTATIONS__ = (function () {
     deleteComments,
     deleteContentSelection,
     countReverseLinks,
+    previewBidirectionalLinks,
     deleteBidirectionalLinks,
     mergeTextComments,
     mergeContentSelection,
@@ -2630,8 +2779,10 @@ var __MN_COMMENT_MUTATIONS__ = (function () {
     previewInvalidLinkCleanupForNotes,
     clearInvalidLinksForNotes,
     keepFirstContentForNotes,
+    previewKeepFirstForNotes,
     clearAllCommentsForNotes,
     clearAllTitlesForNotes,
+    previewTitleClearForNotes,
     convertHtmlCommentsToMarkdownForNotes,
     removeAllLinkCommentsForNotes,
     getNoExcerptConversionState,

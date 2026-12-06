@@ -639,41 +639,6 @@ var __MN_BATCH_COMMENT_ACTIONS__ = (function () {
     return true;
   }
 
-  function countActionImpact(notes) {
-    const stats = {
-      total: 0,
-      excerptCards: 0,
-      noExcerptCards: 0,
-      noCommentCards: 0,
-      removableComments: 0,
-    };
-    const sourceNotes = Array.isArray(notes) ? notes : [];
-    sourceNotes.forEach((note) => {
-      if (!note || !note.noteId) return;
-      stats.total += 1;
-      const comments = Array.isArray(note.comments) ? note.comments : [];
-      const count = comments.length;
-      if (count <= 0) {
-        stats.noCommentCards += 1;
-        return;
-      }
-      const hasExcerpt = !!(
-        String(note.excerptText || "").trim() ||
-        note.excerptPic ||
-        (note.note && String(note.note.excerptText || "").trim()) ||
-        (note.note && note.note.excerptPic)
-      );
-      if (hasExcerpt) {
-        stats.excerptCards += 1;
-        stats.removableComments += count;
-      } else {
-        stats.noExcerptCards += 1;
-        stats.removableComments += Math.max(0, count - 1);
-      }
-    });
-    return stats;
-  }
-
   function countClearAllCommentsImpact(notes) {
     const stats = {
       total: 0,
@@ -690,22 +655,6 @@ var __MN_BATCH_COMMENT_ACTIONS__ = (function () {
         return;
       }
       stats.removableComments += count;
-    });
-    return stats;
-  }
-
-  function countClearAllTitlesImpact(notes) {
-    const stats = {
-      total: 0,
-      titledCards: 0,
-      blankTitleCards: 0,
-    };
-    const sourceNotes = Array.isArray(notes) ? notes : [];
-    sourceNotes.forEach((note) => {
-      if (!note || !note.noteId) return;
-      stats.total += 1;
-      if (String(note.noteTitle || "").trim()) stats.titledCards += 1;
-      else stats.blankTitleCards += 1;
     });
     return stats;
   }
@@ -791,8 +740,7 @@ var __MN_BATCH_COMMENT_ACTIONS__ = (function () {
     return stats;
   }
 
-  async function confirmKeepFirstContent(context) {
-    const stats = countActionImpact(context && context.notes);
+  async function confirmKeepFirstContent(stats) {
     const message = [
       `将处理 ${stats.total} 张卡片。`,
       "",
@@ -858,13 +806,13 @@ var __MN_BATCH_COMMENT_ACTIONS__ = (function () {
     const preview = __MN_COMMENT_MUTATIONS__.previewInvalidLinkCleanupForNotes(context.notes, { mode });
     const removable = Number(preview.removableCardLinks || 0) + Number(preview.removableMarkdownLinks || 0);
     if (removable <= 0) {
-      MNUtil.showHUD("所选卡片没有失效链接");
+      MNUtil.showHUD(preview.failed ? `有 ${preview.failed} 处链接无法确认，请稍后重试` : "所选卡片没有失效链接");
       hideButton(addon, "invalid-links.empty");
       return preview;
     }
     const confirmed = await MNUtil.confirm(
       "确认清除失效链接？",
-      `将清理 ${preview.affectedCards} 张卡片：卡片链接 ${preview.removableCardLinks} 条，Markdown 行内链接 ${preview.removableMarkdownLinks} 条。\n\n操作可撤销。`,
+      `将清理 ${preview.affectedCards} 张卡片：卡片链接 ${preview.removableCardLinks} 条，Markdown 行内链接 ${preview.removableMarkdownLinks} 条。${preview.failed ? `另有 ${preview.failed} 处无法确认，将保留原样。` : ""}\n\n操作可撤销。`,
       ["取消", "确认清除"],
     );
     if (!confirmed) {
@@ -894,8 +842,7 @@ var __MN_BATCH_COMMENT_ACTIONS__ = (function () {
     };
   }
 
-  async function confirmClearAllTitles(context) {
-    const stats = countClearAllTitlesImpact(context && context.notes);
+  async function confirmClearAllTitles(stats) {
     const message = [
       `将处理 ${stats.total} 张卡片。`,
       "",
@@ -911,12 +858,15 @@ var __MN_BATCH_COMMENT_ACTIONS__ = (function () {
       MNUtil.showHUD("未读取到多选卡片，请重新多选后再试");
       return false;
     }
-    const confirmed = await confirmKeepFirstContent(context);
-    if (!confirmed) {
+    const notes = context.notes.slice();
+    const preview = __MN_COMMENT_MUTATIONS__.previewKeepFirstForNotes(notes);
+    if (preview.removableComments && (await confirmKeepFirstContent(preview)) !== true) {
       MNUtil.showHUD("已取消批处理");
       return false;
     }
-    const result = __MN_COMMENT_MUTATIONS__.keepFirstContentForNotes(context.notes);
+    const live = addon.batchCommentContext;
+    if (!live || live.token !== context.token || !sameSelection(live, notes) || !validateLiveSelection(addon, true)) throw new Error("多选卡片已变化，请重新选择");
+    const result = __MN_COMMENT_MUTATIONS__.keepFirstContentForNotes(notes, { expectedSignature: preview.signature });
     hideButton(addon, "action.done");
     return result;
   }
@@ -994,12 +944,21 @@ var __MN_BATCH_COMMENT_ACTIONS__ = (function () {
       MNUtil.showHUD("未读取到多选卡片，请重新多选后再试");
       return false;
     }
-    const confirmed = await confirmClearAllTitles(context);
-    if (!confirmed) {
+    const notes = context.notes.slice();
+    const preview = __MN_COMMENT_MUTATIONS__.previewTitleClearForNotes(notes);
+    if (!preview.titledCards) {
+      const result = __MN_COMMENT_MUTATIONS__.clearAllTitlesForNotes(notes, { expectedSignature: preview.signature });
+      hideButton(addon, "action.done");
+      return result;
+    }
+    const confirmed = await confirmClearAllTitles(preview);
+    if (confirmed !== true) {
       MNUtil.showHUD("已取消清空标题");
       return false;
     }
-    const result = __MN_COMMENT_MUTATIONS__.clearAllTitlesForNotes(context.notes);
+    const live = addon.batchCommentContext;
+    if (!live || live.token !== context.token || !sameSelection(live, notes) || !validateLiveSelection(addon, true)) throw new Error("多选卡片已变化，请重新选择");
+    const result = __MN_COMMENT_MUTATIONS__.clearAllTitlesForNotes(notes, { expectedSignature: preview.signature });
     hideButton(addon, "action.done");
     return result;
   }

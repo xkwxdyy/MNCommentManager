@@ -83,10 +83,6 @@ it('card override is saved through Bridge and is restored by refreshed snapshots
   expect(MNBridge.send).toHaveBeenCalledWith('saveCommentModuleSettings',expect.objectContaining({expectedRevision:0,settings:expect.objectContaining({cardOverrides:{modules:{profileId:'nested',includeTitle:true}}})}));
   expect(section(3)).not.toBeNull();await click(btn('刷新'));expect(section(3)).not.toBeNull();
 });
-it('settings failures retain editable draft and reject missing persistence receipts',async()=>{
-  await click(named('模块划分设置'));await change(host.querySelectorAll('[role=dialog] [role=combobox]')[1],'nested');MNBridge.send.mockResolvedValueOnce({});await click(btn('保存'));
-  expect(host.textContent).toContain('模块配置未确认保存');expect(host.querySelector('.status-message').textContent).not.toContain('模块设置已保存');expect(host.querySelectorAll('[role=dialog] [role=combobox]')[1].textContent).toContain('HTML＋Markdown');await click(btn('保存'));expect(section(3)).not.toBeNull();
-});
 it('unreadable config permits default display but blocks saving',async()=>{
   snapshot={...snapshot,moduleSettingsError:'原文件无法读取，已保留'};await click(btn('刷新'));await click(named('模块划分设置'));expect(btn('保存').disabled).toBe(true);expect(host.querySelector('[role=dialog]').textContent).toContain('已保留');
 });
@@ -114,18 +110,25 @@ it('late config receipt updates global settings without applying an old card ove
   await click(named('模块划分设置'));expect(host.querySelectorAll('[role=dialog] [role=combobox]')[1].textContent).toContain('HTML');
 });
 
-it('malformed, false, and mismatched save receipts retain draft and never announce success',async()=>{
-  await click(named('模块划分设置'));await change(host.querySelectorAll('[role=dialog] [role=combobox]')[1],'nested');
-  for(const receipt of [
-    {persisted:'true',moduleSettings:{...defaultSettings(),revision:1,defaultProfileId:'nested'}},
-    {persisted:true,moduleSettings:{...defaultSettings(),version:2,revision:1}},
-    {persisted:true,moduleSettings:{...defaultSettings(),revision:1}},
-  ]){
-    MNBridge.send.mockResolvedValueOnce(receipt);await click(btn('保存'));
-    expect(host.querySelector('[role=dialog]')).not.toBeNull();expect(host.querySelectorAll('[role=dialog] [role=combobox]')[1].textContent).toContain('HTML＋Markdown');
-    expect(host.querySelector('.status-message').textContent).not.toContain('模块设置已保存');expect(section(3)).toBeNull();
-  }
-  await click(btn('保存'));expect(host.querySelector('[role=dialog]')).toBeNull();expect(section(3)).not.toBeNull();expect(host.querySelector('.status-message').textContent).toBe('模块设置已保存');
+it.each([
+  ['missing persistence confirmation', {}],
+  ['a string persistence flag', {persisted:'true', moduleSettings:{...defaultSettings(),revision:1,defaultProfileId:'nested'}}],
+  ['an unsupported settings version', {persisted:true,moduleSettings:{...defaultSettings(),version:2,revision:1}}],
+  ['a mismatched saved profile', {persisted:true,moduleSettings:{...defaultSettings(),revision:1}}],
+])('retains the module draft after %s and saves it on retry', async (_name, receipt) => {
+  await click(named('模块划分设置'));
+  const profile = () => host.querySelectorAll('[role=dialog] [role=combobox]')[1];
+  await change(profile(), 'nested');
+  MNBridge.send.mockResolvedValueOnce(receipt);
+  await click(btn('保存'));
+  expect(profile().textContent).toContain('HTML＋Markdown');
+  expect(host.querySelector('.status-message').textContent).not.toContain('模块设置已保存');
+  if (!Object.hasOwn(receipt, 'persisted')) expect(host.textContent).toContain('模块配置未确认保存');
+  expect(section(3)).toBeNull();
+  await click(btn('保存'));
+  expect(host.querySelector('[role=dialog]')).toBeNull();
+  expect(section(3)).not.toBeNull();
+  expect(host.querySelector('.status-message').textContent).toBe('模块设置已保存');
 });
 
 it('dismisses open module menus on outside click, Escape, or opening another menu, and guards IME Escape in module dialogs',async()=>{
@@ -239,4 +242,65 @@ it('supports collapsible sidebar rail with search wake, lossless module title an
 
   await click(card(6).querySelector('input[type="checkbox"]'));
   expect(host.querySelector('.right-pane-quick-actions')?.textContent).toContain('合并所选');
+});
+
+it('refuses a draft opened before another window saved settings for the same card', async () => {
+  await click(named('模块划分设置'));
+  await change(host.querySelectorAll('[role=dialog] [role=combobox]')[1], 'nested');
+  snapshot = { ...snapshot, moduleSettings: { ...snapshot.moduleSettings, revision: 1, includeTitle: false } };
+  await act(async () => window.__MNCommentManagerNativeSync(JSON.stringify({ snapshot })));
+  await click(btn('保存'));
+  expect(MNBridge.send.mock.calls.filter(([command]) => command === 'saveCommentModuleSettings')).toHaveLength(0);
+  expect(host.querySelector('[role=dialog]').textContent).toContain('已变化');
+  await click(btn('取消'));
+  await click(named('模块划分设置'));
+  expect(host.querySelector('.module-inline-label input').checked).toBe(false);
+});
+
+it('saving only the card omits global draft edits and keeps the other card override', async () => {
+  snapshot.moduleSettings.cardOverrides.other = { profileId: 'text', includeTitle: false };
+  await click(btn('刷新'));
+  await click(named('模块划分设置'));
+  const selects = () => host.querySelectorAll('[role=dialog] [role=combobox]');
+  await change(selects()[1], 'markdown');
+  await change(selects()[0], 'card');
+  await change(selects()[1], 'nested');
+  await click(btn('保存'));
+  expect(MNBridge.send).toHaveBeenLastCalledWith('saveCommentModuleSettings', expect.objectContaining({
+    settings: expect.objectContaining({ defaultProfileId: 'html', cardOverrides: {
+      modules: { profileId: 'nested', includeTitle: true }, other: { profileId: 'text', includeTitle: false },
+    } }),
+  }));
+});
+
+it('restoring a card discards unsaved global and profile changes', async () => {
+  const original = defaultSettings();
+  original.cardOverrides.modules = { profileId: 'nested', includeTitle: false };
+  snapshot = { ...snapshot, moduleSettings: original };
+  await click(btn('刷新'));
+  await click(named('模块划分设置'));
+  const selects = () => host.querySelectorAll('[role=dialog] [role=combobox]');
+  await click(host.querySelector('.module-levels input'));
+  await change(selects()[0], 'global');
+  await change(selects()[1], 'markdown');
+  await click(btn('恢复全局默认'));
+  expect(MNBridge.send).toHaveBeenLastCalledWith('saveCommentModuleSettings', {
+    expectedRevision: 0, settings: { ...original, cardOverrides: {} },
+  });
+});
+
+it('reads current settings after a native conflict so reopening starts at the saved revision', async () => {
+  await click(named('模块划分设置'));
+  await change(host.querySelectorAll('[role=dialog] [role=combobox]')[1], 'nested');
+  const newer = { ...defaultSettings(), revision: 3, includeTitle: false };
+  MNBridge.send.mockRejectedValueOnce({ code: 'MODULE_SETTINGS_CHANGED', message: '模块配置已变化' })
+    .mockResolvedValueOnce({ moduleSettings: newer, moduleSettingsError: '' });
+  await click(btn('保存'));
+  expect(MNBridge.send).toHaveBeenLastCalledWith('getCommentModuleSettings');
+  expect(btn('保存').disabled).toBe(true);
+  await click(btn('取消'));
+  await click(named('模块划分设置'));
+  expect(host.querySelector('.module-inline-label input').checked).toBe(false);
+  await click(btn('保存'));
+  expect(MNBridge.send).toHaveBeenLastCalledWith('saveCommentModuleSettings', expect.objectContaining({ expectedRevision: 3 }));
 });

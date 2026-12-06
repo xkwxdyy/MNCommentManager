@@ -81,6 +81,7 @@ var __MN_WEB_BRIDGE_COMMANDS_MNCommentManagerAddon = (function () {
       payload.noteId,
       payload.selection,
       payload.targetIndex,
+      payload.expectedStructure !== undefined ? payload : undefined,
     );
   }
 
@@ -93,13 +94,11 @@ var __MN_WEB_BRIDGE_COMMANDS_MNCommentManagerAddon = (function () {
   }
 
   function countReverseLinks(context, payload) {
-    return {
-      reverseCount: __MN_COMMENT_MUTATIONS__.countReverseLinks(payload.noteId, payload.indices),
-    };
+    return __MN_COMMENT_MUTATIONS__.previewBidirectionalLinks(payload.noteId, payload.indices, payload.expectedSelection);
   }
 
   function deleteBidirectionalLinks(context, payload) {
-    return __MN_COMMENT_MUTATIONS__.deleteBidirectionalLinks(payload.noteId, payload.indices);
+    return __MN_COMMENT_MUTATIONS__.deleteBidirectionalLinks(payload.noteId, payload.indices, payload.expectedSignature, payload.expectedSelection);
   }
 
   function mergeTextComments(context, payload) {
@@ -153,6 +152,7 @@ var __MN_WEB_BRIDGE_COMMANDS_MNCommentManagerAddon = (function () {
     return __MN_COMMENT_MUTATIONS__.convertHtmlCommentsToMarkdown(
       payload.noteId,
       payload.indices,
+      payload.expectedSelection,
     );
   }
 
@@ -178,16 +178,20 @@ var __MN_WEB_BRIDGE_COMMANDS_MNCommentManagerAddon = (function () {
     return __MN_COMMENT_MUTATIONS__.copyText(payload.text);
   }
 
+  function clipboardGuard(payload) {
+    return payload.expectedSelection !== undefined || payload.expectedExcerpt !== undefined ? payload : undefined;
+  }
+
   function copyContentText(context, payload) {
-    return __MN_COMMENT_MUTATIONS__.copyContentText(payload.noteId, payload.selection);
+    return __MN_COMMENT_MUTATIONS__.copyContentText(payload.noteId, payload.selection, clipboardGuard(payload));
   }
 
   function copyCommentImage(context, payload) {
-    return __MN_COMMENT_MUTATIONS__.copyCommentImage(payload.noteId, payload.index);
+    return __MN_COMMENT_MUTATIONS__.copyCommentImage(payload.noteId, payload.index, clipboardGuard(payload));
   }
 
   function copyContentImage(context, payload) {
-    return __MN_COMMENT_MUTATIONS__.copyContentImage(payload.noteId, payload.selection);
+    return __MN_COMMENT_MUTATIONS__.copyContentImage(payload.noteId, payload.selection, clipboardGuard(payload));
   }
 
   function focusLinkedNote(context, payload) {
@@ -202,6 +206,7 @@ var __MN_WEB_BRIDGE_COMMANDS_MNCommentManagerAddon = (function () {
     return __MN_COMMENT_MUTATIONS__.updateLinkCommentFromClipboard(
       payload.noteId,
       payload.commentIndex,
+      payload.expectedSelection,
     );
   }
 
@@ -226,7 +231,7 @@ var __MN_WEB_BRIDGE_COMMANDS_MNCommentManagerAddon = (function () {
   }
 
   function getActionButtonSettings() {
-    return __MN_COMMENT_ACTION_SETTINGS__.getSettings();
+    return __MN_COMMENT_ACTION_SETTINGS__.getSettings(true);
   }
 
   function updateActionButtonSettings(context, payload) {
@@ -302,28 +307,24 @@ var __MN_WEB_BRIDGE_COMMANDS_MNCommentManagerAddon = (function () {
     if (!batch || !Array.isArray(batch.notes) || batch.notes.length <= 1 || !workflow) throw new Error("未读取到批量工作流");
     const token = payload && payload.token ? String(payload.token) : "";
     if (token && String(batch.token) !== token) throw new Error("多选卡片已变化，请重新打开编辑器");
-    const cards = __MN_COMMENT_BATCH_EDITOR__.buildOverview(batch.notes);
     const steps = (workflow.steps || []).map((step) => {
       if (step && String(step.kind || "action").toLowerCase() === "select") {
         const selector = __MN_COMMENT_BATCH_EDITOR__.normalizeSelector(step.selector);
-        const perCard = batch.notes.map((note) => __MN_COMMENT_BATCH_EDITOR__.previewSelection(note, selector));
-        const matched = perCard.map((item) => item.matched);
-        return {
-          kind: "select",
-          selector,
-          matched,
-          totalMatched: matched.reduce((sum, count) => sum + count, 0),
-          perCard: perCard.map((item) => ({
-            matched: item.matched,
-            indices: item.indices,
-            positionOutOfRange: item.positionOutOfRange,
-          })),
-        };
+        return { kind: "select", selector, matched: [], totalMatched: 0, perCard: [] };
       }
       const action = __MN_COMMENT_WORKFLOW_REGISTRY__.getAction(step && step.actionId);
       if (!action) throw new Error("工作流依赖的动作不可用");
       const options = __MN_COMMENT_WORKFLOW_REGISTRY__.validateOptions(action, step.options);
       return { kind: "action", actionId: action.id, title: action.title, options };
+    });
+    const selections = steps.filter(step => step.kind === "select");
+    const cards = __MN_COMMENT_BATCH_EDITOR__.buildOverview(batch.notes, snapshot => {
+      for (const step of selections) {
+        const { matched, indices, positionOutOfRange } = __MN_COMMENT_BATCH_EDITOR__.previewSnapshot(snapshot, step.selector);
+        step.matched.push(matched);
+        step.totalMatched += matched;
+        step.perCard.push({ matched, indices, positionOutOfRange });
+      }
     });
     return { token: String(batch.token || ""), cards, steps, workflowId: workflow.id || "" };
   }

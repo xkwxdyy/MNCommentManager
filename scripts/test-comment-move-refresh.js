@@ -155,6 +155,7 @@ function runBidirectionalDeleteScenario() {
         if (noteId === targetId) return target;
         return null;
       },
+      directCardLinkId(raw) { return this.extractPureMarginNoteLink(raw.text)?.noteId || ""; },
       extractPureMarginNoteLink(text) {
         const match = String(text || "").match(/^marginnote4app:\/\/note\/([0-9A-F-]{36})$/i);
         return match ? { noteId: match[1].toUpperCase(), url: text } : null;
@@ -175,7 +176,9 @@ function runBidirectionalDeleteScenario() {
   });
   const sourceCode = fs.readFileSync(path.join(__dirname, "../src/CommentMutations.js"), "utf8");
   vm.runInContext(sourceCode, context, { filename: "CommentMutations.js" });
-  context.__MN_COMMENT_MUTATIONS__.deleteBidirectionalLinks(sourceId, [1]);
+  const api = context.__MN_COMMENT_MUTATIONS__;
+  const preview = api.previewBidirectionalLinks(sourceId, [1]);
+  api.deleteBidirectionalLinks(sourceId, [1], preview.signature);
   return { events, source, target };
 }
 
@@ -236,13 +239,13 @@ function runBidirectionalDeleteScenario() {
   const { events, source, target } = runBidirectionalDeleteScenario();
   assert.deepStrictEqual(events, [
     "undo-start:删除双向链接评论:11111111-1111-1111-1111-111111111111",
-    "remove-source:1",
     "remove-target:0",
+    "remove-source:1",
     "note-refresh-target",
     "note-refresh-source",
     "undo-end:删除双向链接评论",
-    "mnutil-db-refresh:NOTEBOOK-SOURCE",
     "mnutil-db-refresh:NOTEBOOK-TARGET",
+    "mnutil-db-refresh:NOTEBOOK-SOURCE",
     "hud:已删除 1 条链接评论，并清理 1 条反向链接",
   ]);
   assert.deepStrictEqual(source.comments.map((comment) => comment.text), ["keep"]);
@@ -268,3 +271,123 @@ function runBidirectionalDeleteScenario() {
 }
 
 console.log("comment move refresh regression ok");
+
+function reorderFixture() {
+  const writes = [];
+  const note = {
+    noteId: 'order', comments: Array.from('ABCDEF', text => ({ type: 'TextNote', text, mnCommentId: text })),
+    sortCommentsByNewIndices(destinations) {
+      writes.push(Array.from(destinations));
+      const before = this.comments.slice();
+      destinations.forEach((destination, source) => { this.comments[destination] = before[source]; });
+    },
+    moveComment(from, to) { writes.push([from, to]); this.comments.splice(to, 0, this.comments.splice(from, 1)[0]); },
+  };
+  const context = vm.createContext({ console, MNUtil: { showHUD() {} },
+    __MN_NOTE_ACCESS_MNCommentManagerAddon: { byId: () => note, parentId: () => 'parent' },
+    __MN_UNDO_GROUPING_MNCommentManagerAddon: { run(_name, _opts, callback) { callback(); } } });
+  for (const module of ['CommentModuleRules', 'CommentFoldState', 'CommentData', 'CommentMutations', 'WebBridgeCommands']) {
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '../src', module + '.js'), 'utf8'), context);
+  }
+  return { note, writes, api: context.__MN_COMMENT_MUTATIONS__, rules: context.__MN_COMMENT_MODULE_RULES__,
+    commands: context.__MN_WEB_BRIDGE_COMMANDS_MNCommentManagerAddon.commands,
+    snapshot: () => context.__MN_COMMENT_DATA__.getNoteSnapshot(note) };
+}
+
+function reorderedCases() {
+  const cases = {
+    bulk() {
+      const { api, note, writes } = reorderFixture();
+      const moved = api.moveComments('order', [0, 2, 4], 6);
+      assert.equal(note.comments.map(c => c.text).join(''), 'BDFACE');
+      assert.deepEqual(Array.from(moved.selectedIndices), [3, 4, 5]);
+      assert.equal(writes.length, 1, 'a bulk permutation needs one native write');
+      writes.length = 0;
+      api.reverseCommentIndices('order', [0, 2, 5]);
+      assert.equal(note.comments.map(c => c.text).join(''), 'EDFACB');
+      assert.equal(writes.length, 1);
+    },
+    legacyFailure() {
+      for (const committedBeforeThrow of [false, true]) {
+        const { api, note } = reorderFixture();
+        delete note.sortCommentsByNewIndices;
+        const move = note.moveComment;
+        let attempts = 0;
+        note.moveComment = function(from, to) {
+          attempts++;
+          if (attempts !== 2 || committedBeforeThrow) move.call(this, from, to);
+          if (attempts === 2) throw new Error('宿主移动中断');
+        };
+        assert.throws(() => api.moveComments('order', [0, 2, 4], 6), /中断/);
+        assert.equal(note.comments.map(c => c.text).join(''), 'ABCDEF');
+      }
+    },
+    nativeReceipt() {
+      const { api, note, writes } = reorderFixture();
+      const sort = note.sortCommentsByNewIndices;
+      note.sortCommentsByNewIndices = function(destinations) {
+        sort.call(this, destinations);
+        throw new Error('回调中断');
+      };
+      assert.deepEqual(Array.from(api.moveComments('order', [1], 0).selectedIndices), [0]);
+      assert.equal(writes.length, 1);
+      assert.equal(note.comments.map(c => c.text).join(''), 'BACDEF');
+    },
+    invalidReverse() {
+      const { api, note, writes } = reorderFixture();
+      assert.throws(() => api.reverseCommentIndices('order', [0, 99]));
+      assert.equal(writes.length, 0);
+      assert.equal(note.comments.map(c => c.text).join(''), 'ABCDEF');
+    },
+    ignored() {
+      for (const action of [
+        api => api.moveComments('order', [0], 4),
+        api => api.moveModuleBodyComments('order', [0, 3], 2),
+        api => api.moveContentSelection('order', { commentIndices: [0] }, 4),
+        api => api.reverseCommentIndices('order', [0, 4]),
+      ]) {
+        const { api, note } = reorderFixture();
+        note.moveComment = note.sortCommentsByNewIndices = () => {};
+        assert.throws(() => action(api), /顺序|移动|排序/);
+      }
+    },
+    identity() {
+      const { note, snapshot, rules } = reorderFixture();
+      note.comments[1].text = note.comments[0].text;
+      const before = rules.structureSignature(snapshot().comments);
+      [note.comments[0], note.comments[1]] = [note.comments[1], note.comments[0]];
+      assert.notEqual(rules.structureSignature(snapshot().comments), before, 'identical text, distinct stable IDs');
+    },
+    oldSelection() {
+      const { note, writes, commands, snapshot, rules } = reorderFixture();
+      const expectedStructure = rules.structureSignature(snapshot().comments);
+      note.comments.reverse();
+      assert.throws(() => commands.moveContentSelection({}, {noteId:'order', selection:{commentIndices:[0]}, targetIndex:4,
+        expectedStructure, expectedRevision:''}), /变化|刷新/);
+      assert.equal(writes.length, 0);
+    },
+    malformedSelection() {
+      for (const invalid of ['1x', 1.5, -1]) {
+        const { commands, writes, note } = reorderFixture();
+        assert.throws(() => commands.moveContentSelection({}, { noteId: 'order',
+          selection: { commentIndices: [0, invalid] }, targetIndex: 6 }), /位置/);
+        assert.deepEqual(writes, []);
+        assert.equal(note.comments.map(c => c.text).join(''), 'ABCDEF');
+      }
+    },
+    replacedExcerptWithoutPreview() {
+      const { commands, snapshot, rules, note, writes } = reorderFixture();
+      note.excerpt = { type: 'image', imageHash: 'first-asset' };
+      const before = snapshot();
+      assert.equal(before.excerpt.imageBase64, '');
+      const payload = { noteId: 'order', selection: { excerptSelected: true, commentIndices: [] },
+        targetIndex: 7, expectedStructure: rules.structureSignature(before.comments),
+        expectedRevision: before.commentFold.revision || '', expectedExcerpt: rules.excerptMoveSignature(before.excerpt) };
+      note.excerpt.imageHash = 'replacement-asset';
+      assert.throws(() => commands.moveContentSelection({}, payload), error => error.code === 'COMMENT_CHANGED');
+      assert.deepEqual(writes, []);
+    },
+  };
+  for (const check of Object.values(cases)) check();
+}
+reorderedCases();

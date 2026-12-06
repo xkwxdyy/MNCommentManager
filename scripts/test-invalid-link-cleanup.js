@@ -10,6 +10,11 @@ function note(id, comments) {
     notebookId: "topic-1",
     comments: comments.map((text) => ({ type: "TextNote", text, markdown: /\[[^\]]+\]\(/.test(text) })),
     refresh() {},
+    sortCommentsByNewIndices(order) {
+      const original = this.comments.slice();
+      order.forEach((destination, index) => { this.comments[destination] = original[index]; });
+    },
+    setCommentField(index, field, label) { Object.assign(this.comments[index], { field, fieldLabel: label }); },
     removeCommentByIndex(index) { this.comments.splice(index, 1); },
     appendTextComment(text) { this.comments.push({ type: "TextNote", text }); },
     appendMarkdownComment(text) { this.comments.push({ type: "TextNote", text, markdown: true }); },
@@ -44,6 +49,9 @@ vm.runInContext(fs.readFileSync(path.join(root, "src", "CommentFoldState.js"), "
 vm.runInContext(fs.readFileSync(path.join(root, "src", "CommentData.js"), "utf8"), context);
 vm.runInContext(fs.readFileSync(path.join(root, "src", "CommentMutations.js"), "utf8"), context);
 
+for (const name of ["CommentMarkdown", "RichCommentLifecycle"]) {
+  vm.runInContext(fs.readFileSync(path.join(root, "src", name + ".js"), "utf8"), context);
+}
 const mutations = context.__MN_COMMENT_MUTATIONS__;
 const preview = mutations.previewInvalidLinkCleanupForNotes([current], { allowSingle: true, mode: "all" });
 assert.strictEqual(preview.removableCardLinks, 1);
@@ -81,4 +89,107 @@ for (const mode of ['markdown','all']) {
 const cardOnly=note('card-only',['- []()']);
 assert.strictEqual(mutations.previewInvalidLinkCleanupForNotes([cardOnly],{allowSingle:true,mode:'card'}).removableMarkdownLinks,0);
 
+const url = 'marginnote4app://note/' + missingId;
+const options = { allowSingle: true, mode: 'all' };
+function scan(card) { return mutations.previewInvalidLinkCleanupForNotes([card], options); }
+function clean(card, preview = scan(card)) {
+  return mutations.clearInvalidLinksForNotes([card], { ...options, expectedSignature: preview.signature });
+}
+const cases = {
+  lookup() {
+    const card = note('unavailable', [url, '[卡](' + url + ')']);
+    const original = context.Database;
+    for (const unavailable of [null, {}]) {
+      context.Database = { sharedInstance: () => unavailable };
+      const preview = scan(card);
+      assert.deepStrictEqual([preview.removableCardLinks, preview.removableMarkdownLinks, preview.failed], [0, 0, 2]);
+      assert.strictEqual(clean(card, preview).changed, 0);
+      assert.strictEqual(card.comments.length, 2);
+    }
+    context.Database = original;
+  },
+  signature() {
+    const card = note('changed-target', [url]);
+    const preview = scan(card);
+    card.comments[0].text = url.replace(missingId, '44444444-4444-4444-8444-444444444444');
+    assert.throws(() => clean(card, preview), /重新预览/);
+    const inline = note('changed-label', ['[旧](' + url + ')']);
+    const old = scan(inline);
+    inline.comments[0].text = '[新](' + url + ')';
+    assert.throws(() => clean(inline, old), /重新预览/);
+  },
+  syntax() {
+    const inline = '[示例](' + url + ')';
+    const literals = ['``' + inline + '``', '\\' + inline, '    - []()', '> ~~~\n> - []()\n> ~~~',
+      '````js\n```\n' + inline + '\n````', '![图](' + url + ')', '$ []() $', '<code>[]()</code>', '[outer []()](https://example.com)', '![图 []()](image.png)'];
+    const card = note('literal', [...literals, '正文 ` ' + inline, '``[]()`` 正文 []()', '> - []()']);
+    const preview = scan(card);
+    assert.strictEqual(preview.removableMarkdownLinks, 3);
+    assert.strictEqual(clean(card, preview).failed, 0);
+    assert.deepStrictEqual(card.comments.slice(0, literals.length).map(c => c.text), literals);
+    assert.ok(card.comments.some(c => c.text === '正文 ` 示例'));
+    assert.ok(card.comments.some(c => c.text === '``[]()`` 正文 '));
+  },
+  nontext() {
+    const card = note('attachments', []);
+    card.comments = [{ type: 'HtmlNote', text: '- []()', html: '<b>格式</b>' },
+      { type: 'PaintNote', text: '- []()' },
+      { type: 'LinkNote', q_htext: '- []()', q_hpic: { paint: '保留图片' } }];
+    assert.strictEqual(scan(card).removableMarkdownLinks, 0);
+    assert.strictEqual(clean(card).changed, 0);
+    assert.strictEqual(card.comments.length, 3);
+  },
+  replacement() {
+    const card = note('write', ['前', '正文 []()', '后']);
+    Object.assign(card.comments[1], { field: '要点', fieldLabel: true });
+    const preview = scan(card);
+    const append = card.appendTextComment;
+    card.appendTextComment = () => { throw Error('宿主拒绝写入'); };
+    const failed = clean(card, preview);
+    assert.strictEqual(failed.failed, 1);
+    assert.strictEqual(failed.removedMarkdownLinks, 0);
+    assert.deepStrictEqual(card.comments.map(c => c.text), ['前', '正文 []()', '后']);
+    card.appendTextComment = append;
+    assert.strictEqual(clean(card, preview).removedMarkdownLinks, 1);
+    assert.deepStrictEqual([card.comments[1].text, card.comments[1].field, card.comments[1].fieldLabel], ['正文 ', '要点', true]);
+  },
+  refreshLookup() {
+    const missing = '55555555-5555-4555-8555-555555555555';
+    const card = note('restored-target', ['marginnote4app://note/' + missing]);
+    const preview = scan(card);
+    registry[missing] = note(missing, []);
+    assert.throws(() => clean(card, preview), /重新预览/);
+    assert.strictEqual(card.comments.length, 1);
+    const uncertain = note('database-error', ['marginnote4app://note/' + errorId]);
+    assert.deepStrictEqual([scan(uncertain).failed, scan(uncertain).removableCardLinks], [1, 0]);
+    const prose = note('mixed-content', [url + '?page=3\n保留正文', url + '/summary?x=1']);
+    assert.strictEqual(scan(prose).removableCardLinks, 0);
+    assert.throws(() => mutations.clearInvalidLinksForNotes([card], options), /重新预览/);
+  },
+  nativeNoop() {
+    const card = note('noop', ['首条', '正文 []()', '末条']);
+    const original = JSON.stringify(card.comments);
+    const preview = scan(card);
+    card.sortCommentsByNewIndices = () => {};
+    assert.strictEqual(clean(card, preview).failed, 1);
+    assert.strictEqual(JSON.stringify(card.comments), original);
+    const authored = note('author', ['正文 []()']);
+    authored.comments[0].author = '原作者';
+    assert.strictEqual(clean(authored).failed, 1);
+    assert.deepStrictEqual([authored.comments.length, authored.comments[0].text, authored.comments[0].author], [1, '正文 []()', '原作者']);
+    authored.appendTextComment = function(text) { this.comments.push({ type: 'TextNote', text, author: '原作者' }); };
+    assert.strictEqual(clean(authored).removedMarkdownLinks, 1);
+    assert.strictEqual(authored.comments[0].author, '原作者');
+  },
+  partial() {
+    const card = note('partial', [url, '- []()', '保留']);
+    const remove = card.removeCommentByIndex;
+    card.removeCommentByIndex = function(index) { if (index === 1) remove.call(this, index); };
+    const result = clean(card);
+    assert.deepStrictEqual([result.changed, result.failed, result.removedMarkdownLinks, result.removedCardLinks], [1, 1, 1, 0]);
+    assert.deepStrictEqual(card.comments.map(c => c.text), [url, '保留']);
+    assert.match(result.statusMessage, /失败|未完成/);
+  },
+};
+for (const run of process.argv[2] ? [cases[process.argv[2]]] : Object.values(cases)) run();
 console.log("invalid link cleanup tests passed");

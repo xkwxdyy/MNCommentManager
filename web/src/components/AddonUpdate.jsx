@@ -13,10 +13,11 @@ export default function AddonUpdate() {
     if (notes) notesRef.current?.scrollIntoView?.({ block: "start", behavior: "smooth" });
   }, [notes]);
   useEffect(() => {
+    let cancelled = false;
     active.current = true;
-    MNBridge.send("getAddonUpdateState").then(value => { if (active.current) setState(value); })
-      .catch(failure => { if (active.current) setError(failure.message || String(failure)); });
-    return () => { active.current = false; };
+    MNBridge.send("getAddonUpdateState").then(value => { if (!cancelled) setState(value); })
+      .catch(failure => { if (!cancelled) setError(failure.message || String(failure)); });
+    return () => { cancelled = true; active.current = false; };
   }, []);
 
   const run = async (command, payload) => {
@@ -42,14 +43,26 @@ export default function AddonUpdate() {
   useEffect(() => {
     if (pending || !["checking", "installing"].includes(state?.phase)) return;
     let cancelled = false;
-    const timer = setTimeout(() => {
-      MNBridge.send("getAddonUpdateState").then(value => { if (!cancelled) setState(value); })
-        .catch(failure => { if (!cancelled) setError(failure.message || String(failure)); });
-    }, 1000);
+    let timer;
+    const poll = async () => {
+      try {
+        const value = await MNBridge.send("getAddonUpdateState");
+        if (cancelled) return;
+        setError("");
+        setState(value);
+        if (!["checking", "installing"].includes(value?.phase)) return;
+      } catch (failure) {
+        if (cancelled) return;
+        setError(failure.message || String(failure));
+      }
+      timer = setTimeout(poll, 1000);
+    };
+    timer = setTimeout(poll, 1000);
     return () => { cancelled = true; clearTimeout(timer); };
-  }, [state, pending]);
+  }, [state?.phase, pending]);
 
   const busy = !!pending || ["checking", "installing"].includes(state?.phase);
+  const checkLabel = state || !error ? "检查更新" : "重新读取更新状态";
   const latest = state?.result?.latestVersion;
   const noteVersion = latest || state?.currentVersion;
   const entry = notes?.entries?.find(item => item?.version === noteVersion);
@@ -68,7 +81,7 @@ export default function AddonUpdate() {
         <span><strong>启动时自动检查更新</strong><small>检查失败时保留正常编辑，仅在发现新版本时提醒；安装由手动操作触发。</small></span>
       </label>
       <div className="addon-update-actions">
-        <button type="button" className="secondary" title="检查更新" aria-label="检查更新" disabled={!state || busy || !!state.installedVersion} onClick={() => run("checkAddonUpdate")}>
+        <button type="button" className="secondary" title={checkLabel} aria-label={checkLabel} disabled={(!state && !error) || busy || !!state?.installedVersion} onClick={() => run(state ? "checkAddonUpdate" : "getAddonUpdateState")}>
           <svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="M16 8a6 6 0 1 0 0 4M16 3v5h-5" /></svg>
         </button>
         <button type="button" className="secondary" disabled={!state || busy} onClick={() => run("getAddonChangelog")}>更新说明</button>

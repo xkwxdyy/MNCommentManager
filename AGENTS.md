@@ -9,6 +9,25 @@
 - 本目录是 MarginNote 插件开发项目。除 `web/` 目录外，运行环境与前端 / Node 不同，不要按浏览器假设做实现。
 - 保持谨慎：把每次输出当作“尝试”，先验证再扩展；优先小步改动、可回滚。
 
+## 开发约定（oil-dev）
+
+- 快测：`node scripts/test-{target}.js`、`npm run check:docs-hygiene`
+- 重测：`node ci/run-checks.mjs ci/commands.json`
+- 门禁：`npm run build`、`npm run check:docs-hygiene`、`node ci/run-checks.mjs ci/commands.json`
+- 高风险：`src/MNCommentManagerAddon.js`、`src/WebBridgeCommands.js`、`src/Comment*.js`、`scripts/build-release.js`、`ci/`
+- 禁改：`src/web-dist/`、`docs/archive/`
+- 文件上限：`800`
+
+## 文档生命周期与路由表
+
+- **根目录白名单**：仅保留 `AGENTS.md`、`CLAUDE.md`、`README.md`、`README.native-card-menu.md`、`README.workflow-parameters.md`、`DESIGN.md`、`CHANGELOG.md`。禁止向根目录散落审查/开发草稿，或新建 `dev-notes/`、`plans/`、`docs/reviews/`、`docs/plans/`。
+- **过程文档去向**：进行中的临时草稿与日志放 `.tmp/`（不入 Git，结案即清）；已完结特性调研与审查文档统一迁入 `docs/archive/`（已由 `.ignore` 屏蔽日常检索），不作为现行规范依据。
+- **现行权威入口**：
+  - 界面与组件设计：[DESIGN.md](DESIGN.md)
+  - 批量评论操作规范：[批量折叠与一致性](README.md#批量折叠与一致性)。工作区补充开发说明见本地 `docs/batch-comment-actions.md`
+  - 发布记录：[Resources/releases/](Resources/releases/)
+  - 卡片菜单与工作流说明：[README.native-card-menu.md](README.native-card-menu.md) / [README.workflow-parameters.md](README.workflow-parameters.md)
+
 ## 文档查阅与证据
 
 - 仅在本次改动涉及不确定的 MarginNote 原生 API 或 JavaScriptCore 行为时查阅对应文档；纯文案、CSS、普通 WebView 逻辑和规则文本维护不触发原生文档加载。
@@ -79,7 +98,7 @@
 ## 测试版安装与重启
 
 - 用户于 2026-10-12 明确授权：本项目每次更新并验证测试安装包后，直接安装到本机 MarginNote 插件目录，再重启 MarginNote，无需重复确认。
-- 参考工作区根下 `MarginNote Addon/Tooling/internal/bin/batch_build_addons.sh` 的安装流程，使用已验证的 `.mnaddon` 包和包内 `addonid` 定位目标，不复制可能包含旧网页产物的源码目录。
+- 参考工作区根下 `MarginNote Addon/Tooling/internal/workflows/build.zsh` 的安装流程，使用已验证的 `.mnaddon` 包和包内 `addonid` 定位目标，不复制可能包含旧网页产物的源码目录。
 - 安装前备份现有插件文件，正常退出应用后替换对应插件目录；安装后核对文件与包内资源一致，再启动 MarginNote。正常退出失败时保留现有安装，不因该约定自动强制结束应用。
 - 本授权仅涵盖当前项目的本机测试安装与重启，不包含正式发布、推送、上传或其他插件的更新。
 

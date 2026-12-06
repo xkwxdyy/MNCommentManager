@@ -18,7 +18,7 @@ import WorkflowParameters from "./components/WorkflowParameters";
 import { CommentFoldButton, CommentFoldStatus, CommentFoldToolbar, CollapsedCommentPreview } from "./components/CommentFoldControls";
 import SelectionActionsPanel from "./components/SelectionActionsPanel";
 import { ModuleCommentList, ModuleSettingsDialog } from "./components/CommentModules";
-import { buildModules, effectiveSettings, plainText, structureSignature, validateSettings } from "./lib/commentModules.mjs";
+import { buildModules, effectiveSettings, excerptMoveSignature, plainText, structureSignature, validateSettings } from "./lib/commentModules.mjs";
 import {
   getMoveState,
   getVirtualPositionForComment,
@@ -477,7 +477,7 @@ function commentText(comment) {
 
 function commentSearchText(comment) {
   return [
-    comment?.index,
+    Number.isSafeInteger(comment?.index) ? `#${comment.index}` : "",
     comment?.type,
     getTypeMeta(comment).label,
     commentText(comment),
@@ -1174,19 +1174,22 @@ function App() {
     () => FILTERS.filter((item) => item.key === "all" || (filterCounts[item.key] || 0) > 0),
     [filterCounts],
   );
+  const searchQuery = search.trim().toLowerCase();
+  const hasSearch = !!searchQuery;
   const commentSearchIndex = useMemo(() => {
+    if (!hasSearch) return null;
     const index = new Map();
     comments.forEach((comment) => index.set(comment.index, commentSearchText(comment)));
     return index;
-  }, [comments]);
-  const matchingComments = useMemo(() => (
-    comments.filter((comment) => {
+  }, [comments, hasSearch]);
+  const matchingComments = useMemo(() => {
+    if (!searchQuery && filter === "all") return comments;
+    return comments.filter((comment) => {
       if (filter !== "all" && getTypeMeta(comment).filter !== filter) return false;
-      const query = search.trim().toLowerCase();
-      if (!query) return true;
-      return String(commentSearchIndex.get(comment.index) || "").includes(query);
-    })
-  ), [commentSearchIndex, comments, filter, search]);
+      if (!searchQuery) return true;
+      return (commentSearchIndex.get(comment.index) || "").includes(searchQuery);
+    });
+  }, [commentSearchIndex, comments, filter, searchQuery]);
   useEffect(() => {
     if (matchingComments.length === 0) setModuleActionModalOpen(false);
   }, [matchingComments.length]);
@@ -1268,6 +1271,22 @@ function App() {
     setStatus(message);
     setStatusKey((current) => current + 1);
   };
+
+  useEffect(() => {
+    const report = event => {
+      const error = event.reason ?? event.error ?? event.message;
+      if (error) {
+        setStatus(String(error.message || error));
+        setStatusKey(current => current + 1);
+      }
+    };
+    window.addEventListener("error", report);
+    window.addEventListener("unhandledrejection", report);
+    return () => {
+      window.removeEventListener("error", report);
+      window.removeEventListener("unhandledrejection", report);
+    };
+  }, []);
 
   const twoFingerSelection = useTwoFingerCommentSelection({
     paneRef: commentPaneRef,
@@ -1351,10 +1370,12 @@ function App() {
       }
       return result;
     } catch (error) {
-      if (error?.code === "TARGET_CHANGED" && appMountedRef.current && currentNoteIdRef.current === payload?.noteId) {
+      if ((error?.code === "TARGET_CHANGED" || (error?.code === "COMMENT_CHANGED" && payload?.expectedSelection !== undefined)) &&
+          appMountedRef.current && currentNoteIdRef.current === payload?.noteId) {
         try {
           const refreshed = await MNBridge.send("refreshCurrentNote");
-          if (appMountedRef.current && currentNoteIdRef.current === payload.noteId) applySnapshot(refreshed, normalizeError(error));
+          if (appMountedRef.current && currentNoteIdRef.current === payload.noteId &&
+              (error.code === "TARGET_CHANGED" || refreshed?.noteId === payload.noteId)) applySnapshot(refreshed, normalizeError(error));
         } catch (_) {}
       }
       if (refreshOnError && appMountedRef.current && currentNoteIdRef.current === expectedNoteId) {
@@ -1691,15 +1712,29 @@ function App() {
   const saveModuleSettings = async (settings, expectedRevision) => {
     const noteId = snapshot.noteId;
     let saved;
-    await runCommand("saveCommentModuleSettings", { settings, expectedRevision }, {
-      message: "模块设置已保存", expectedNoteId: noteId,
-      validateResult(result) {
-        if (result?.persisted !== true || !result.moduleSettings) throw new Error("模块配置未确认保存，设置草稿已保留");
-        saved = validateSettings(result.moduleSettings);
-        if (saved.revision !== expectedRevision + 1 || JSON.stringify(saved) !== JSON.stringify({ ...validateSettings(settings), revision: expectedRevision + 1 })) throw new Error("模块配置保存回执不一致，请刷新后核对");
-      },
-    });
-    if (appMountedRef.current) setSnapshot(current => (current.moduleSettings?.revision > saved.revision ? current : { ...current, moduleSettings: saved, moduleSettingsError: "" }));
+    const applySaved = settings => {
+      if (appMountedRef.current) setSnapshot(current => current.moduleSettings?.revision > settings.revision
+        ? current : { ...current, moduleSettings: settings, moduleSettingsError: "" });
+    };
+    try {
+      await runCommand("saveCommentModuleSettings", { settings, expectedRevision }, {
+        message: "模块设置已保存", expectedNoteId: noteId,
+        validateResult(result) {
+          if (result?.persisted !== true || !result.moduleSettings) throw new Error("模块配置未确认保存，设置草稿已保留");
+          saved = validateSettings(result.moduleSettings);
+          if (saved.revision !== expectedRevision + 1 || JSON.stringify(saved) !== JSON.stringify({ ...validateSettings(settings), revision: expectedRevision + 1 })) throw new Error("模块配置保存回执不一致，请刷新后核对");
+        },
+      });
+    } catch (error) {
+      if (error?.code === "MODULE_SETTINGS_CHANGED") {
+        try {
+          const current = await MNBridge.send("getCommentModuleSettings");
+          if (!current.moduleSettingsError) applySaved(validateSettings(current.moduleSettings));
+        } catch (_) { /* Keep the draft and original conflict if readback fails. */ }
+      }
+      throw error;
+    }
+    applySaved(saved);
   };
   const runModuleAction = async (kind, payload) => {
     const noteId = snapshot.noteId;
@@ -1815,11 +1850,13 @@ function App() {
 
   const executeMoveSelection = async (targetIndex, message, selection = contentSelection, returnFocusTarget = null) => {
     const noteId = snapshot.noteId;
+    const expectedExcerpt = excerptMoveSignature(snapshot.excerpt);
     const move = () => runCommand("moveContentSelection", {
       noteId,
       selection,
       targetIndex,
-    }, { message: message || "内容位置已更新", expectedNoteId: noteId });
+      expectedStructure: moduleStructure, expectedRevision: snapshot.commentFold?.revision || "", expectedExcerpt,
+    }, { message: message || "内容位置已更新", expectedNoteId: noteId, refreshOnError: true });
     if (!selection.excerptSelected || !showExcerptMoveNotice) return move();
     const confirmation = {
       focusManaged: true,
@@ -1879,9 +1916,9 @@ function App() {
       const targetIndex = toEdge ? 0 : comments[position - 1].index;
       await runCommand("moveComments", {
         noteId: snapshot.noteId,
-        indices: [commentIndex],
+        indices: [commentIndex], expectedStructure: moduleStructure, expectedRevision: snapshot.commentFold?.revision || "",
         targetIndex,
-      }, { message: toEdge ? "已移到最上方" : "已上移一位", expectedNoteId: snapshot.noteId });
+      }, { message: toEdge ? "已移到最上方" : "已上移一位", expectedNoteId: snapshot.noteId, refreshOnError: true });
       return;
     }
 
@@ -1893,9 +1930,9 @@ function App() {
     const targetIndex = toEdge || !afterNext ? comments.length : afterNext.index;
     await runCommand("moveComments", {
       noteId: snapshot.noteId,
-      indices: [commentIndex],
+      indices: [commentIndex], expectedStructure: moduleStructure, expectedRevision: snapshot.commentFold?.revision || "",
       targetIndex,
-    }, { message: toEdge ? "已移到最下方" : "已下移一位", expectedNoteId: snapshot.noteId });
+    }, { message: toEdge ? "已移到最下方" : "已下移一位", expectedNoteId: snapshot.noteId, refreshOnError: true });
   };
 
   const commitOverviewMove = async (base, from, to, undoing = false) => {
@@ -2001,40 +2038,46 @@ function App() {
     });
   };
 
+  const openBidirectionalDelete = async (comments, description, returnFocusTarget, fallbackId) => {
+    const noteId = snapshot.noteId;
+    const indices = comments.map(comment => comment.index);
+    const expectedSelection = structureSignature(comments);
+    try {
+      const preview = await runCommand("countReverseLinks", { noteId, indices, expectedSelection }, {
+        keepSelection: true, expectedNoteId: noteId,
+        validateResult: result => {
+          if (!Number.isSafeInteger(result?.reverseCount) || result.reverseCount < 0 ||
+              typeof result.signature !== "string" || !result.signature) throw new Error("无法核对双向链接，请刷新后重试");
+        },
+      });
+      if (!appMountedRef.current || currentNoteIdRef.current !== noteId) return;
+      setDialog({
+        focusManaged: true,
+        closeBeforeConfirm: true,
+        title: "删除双向链接",
+        body: `将删除当前卡片中的 ${description}，并同步删除目标卡片中的 ${preview.reverseCount} 条反向链接。Markdown 文本里的行内链接不会被改动。`,
+        confirmText: "确认双向删除",
+        danger: true,
+        returnFocusTarget,
+        returnFocusFallback: document.getElementById(fallbackId),
+        onConfirm: async () => {
+          await runCommand("deleteBidirectionalLinks", {
+            noteId, indices, expectedSelection, expectedSignature: preview.signature,
+          }, { message: "双向链接已删除", expectedNoteId: noteId });
+        },
+      });
+    } catch (_) {
+      // runCommand reports the preview error.
+    }
+  };
+
   const confirmBidirectionalDelete = async (returnFocusTarget = null) => {
     if (!requireSelection()) return;
     if (!selectedCanBidirectionalDelete) {
       notifyStatus("双向删除只适用于纯卡片链接评论");
       return;
     }
-    const noteId = snapshot.noteId;
-    const indices = selectedIndices;
-    try {
-      const result = await runCommand("countReverseLinks", {
-        noteId,
-        indices,
-      }, { keepSelection: true, expectedNoteId: noteId });
-      if (!appMountedRef.current || currentNoteIdRef.current !== noteId) return;
-      const reverseCount = result?.reverseCount || 0;
-      setDialog({
-        focusManaged: true,
-        closeBeforeConfirm: true,
-        title: "删除双向链接",
-        body: `将删除当前卡片中的 ${indices.length} 条链接评论，并同步删除目标卡片中的 ${reverseCount} 条反向链接。Markdown 文本里的行内链接不会被改动。`,
-        confirmText: "确认双向删除",
-        danger: true,
-        returnFocusTarget,
-        returnFocusFallback: document.getElementById("selection-summary"),
-        onConfirm: async () => {
-          await runCommand("deleteBidirectionalLinks", {
-            noteId,
-            indices,
-          }, { message: "双向链接已删除", expectedNoteId: noteId });
-        },
-      });
-    } catch (_) {
-      // status has been set
-    }
+    await openBidirectionalDelete(selectedComments, `${selectedComments.length} 条链接评论`, returnFocusTarget, "selection-summary");
   };
 
   const confirmSingleBidirectionalDelete = async (commentIndex, returnFocusTarget = null) => {
@@ -2043,33 +2086,7 @@ function App() {
       notifyStatus("双向删除只适用于纯卡片链接评论");
       return;
     }
-    const noteId = snapshot.noteId;
-    try {
-      const result = await runCommand("countReverseLinks", {
-        noteId,
-        indices: [commentIndex],
-      }, { keepSelection: true, expectedNoteId: noteId });
-      if (!appMountedRef.current || currentNoteIdRef.current !== noteId) return;
-      const reverseCount = result?.reverseCount || 0;
-      setDialog({
-        focusManaged: true,
-        closeBeforeConfirm: true,
-        title: "删除双向链接",
-        body: `将删除当前卡片中的 #${commentIndex} 链接评论，并同步删除目标卡片中的 ${reverseCount} 条反向链接。Markdown 文本里的行内链接不会被改动。`,
-        confirmText: "确认双向删除",
-        danger: true,
-        returnFocusTarget,
-        returnFocusFallback: document.getElementById("comment-list"),
-        onConfirm: async () => {
-          await runCommand("deleteBidirectionalLinks", {
-            noteId,
-            indices: [commentIndex],
-          }, { message: "双向链接已删除", expectedNoteId: noteId });
-        },
-      });
-    } catch (_) {
-      // status has been set
-    }
+    await openBidirectionalDelete([comment], `#${commentIndex} 链接评论`, returnFocusTarget, "comment-list");
   };
 
   function clearDeleteTimer() {
@@ -2655,7 +2672,8 @@ function App() {
         await runCommand("convertHtmlCommentsToMarkdown", {
           noteId: snapshot.noteId,
           indices: selectedIndices,
-        }, { message: excerptSelected ? "已转为 Markdown；原生摘录保持不变" : "已转为 Markdown" });
+          expectedSelection: selectedComments.map(comment => comment.conversionRevision ?? null),
+        }, { expectedNoteId: snapshot.noteId, message: excerptSelected ? "已转为 Markdown；原生摘录保持不变" : "已转为 Markdown" });
       },
     });
   };
@@ -2677,7 +2695,8 @@ function App() {
     await runCommand("updateLinkCommentFromClipboard", {
       noteId: snapshot.noteId,
       commentIndex: comment.index,
-    }, { message: "链接已更新", keepSelection: true });
+      expectedSelection: structureSignature([comment]),
+    }, { expectedNoteId: snapshot.noteId, message: "链接已更新", keepSelection: true });
   };
 
   const openExtractDialog = (event) => {
@@ -2711,16 +2730,19 @@ function App() {
     });
   };
 
+  const copyPayload = () => ({
+    noteId: snapshot.noteId, selection: contentSelection,
+    expectedSelection: structureSignature(selectedComments),
+    ...(excerptSelected ? { expectedExcerpt: excerptMoveSignature(snapshot.excerpt) } : {}),
+  });
+
   const copySelectedText = async () => {
     if (!requireSelection()) return;
     if (!selectedCanCopyText) {
       notifyStatus("所选内容没有可复制的文本");
       return;
     }
-    await runCommand("copyContentText", {
-      noteId: snapshot.noteId,
-      selection: contentSelection,
-    }, { message: "文本已复制", keepSelection: true });
+    await runCommand("copyContentText", copyPayload(), { message: "文本已复制", keepSelection: true, expectedNoteId: snapshot.noteId });
     if (selectionActionsOpen) closeSelectionActions();
   };
 
@@ -2733,10 +2755,7 @@ function App() {
       notifyStatus("所选内容没有可复制的图片");
       return;
     }
-    await runCommand("copyContentImage", {
-      noteId: snapshot.noteId,
-      selection: contentSelection,
-    }, { message: "图片已复制", keepSelection: true });
+    await runCommand("copyContentImage", copyPayload(), { message: "图片已复制", keepSelection: true, expectedNoteId: snapshot.noteId });
     if (selectionActionsOpen) closeSelectionActions();
   };
 
@@ -3509,7 +3528,7 @@ function App() {
                             onKeyUp={(event) => handleQuickActionKeyboardEvent(event, () => execute(() => updateLinkCommentFromClipboard(comment)))}
                             onClick={(event) => {
                               event.stopPropagation();
-                              updateLinkCommentFromClipboard(comment);
+                              execute(() => updateLinkCommentFromClipboard(comment));
                             }}
                             aria-label={`更新链接：${linkedDisplay.title}`}
                           >

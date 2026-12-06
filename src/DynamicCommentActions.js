@@ -881,12 +881,12 @@ var __MN_DYNAMIC_COMMENT_ACTIONS__ = (function () {
       const preview = __MN_COMMENT_MUTATIONS__.previewInvalidLinkCleanupForNotes([note], { allowSingle: true, mode });
       const removable = Number(preview.removableCardLinks || 0) + Number(preview.removableMarkdownLinks || 0);
       if (removable <= 0) {
-        MNUtil.showHUD("当前卡片没有失效链接");
+        MNUtil.showHUD(preview.failed ? `有 ${preview.failed} 处链接无法确认，请稍后重试` : "当前卡片没有失效链接");
         return preview;
       }
       const confirmed = await MNUtil.confirm(
         "确认清除失效链接？",
-        `将清理 ${preview.affectedCards} 张卡片：卡片链接 ${preview.removableCardLinks} 条，Markdown 行内链接 ${preview.removableMarkdownLinks} 条。\n\n操作可撤销。`,
+        `将清理 ${preview.affectedCards} 张卡片：卡片链接 ${preview.removableCardLinks} 条，Markdown 行内链接 ${preview.removableMarkdownLinks} 条。${preview.failed ? `另有 ${preview.failed} 处无法确认，将保留原样。` : ""}\n\n操作可撤销。`,
         ["取消", "确认清除"],
       );
       if (!confirmed) {

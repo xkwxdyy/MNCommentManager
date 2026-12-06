@@ -100,6 +100,26 @@ const editor = context.__MN_COMMENT_BATCH_EDITOR__;
 const commands = context.__MN_WEB_BRIDGE_COMMANDS_MNCommentManagerAddon.commands;
 const json = (value) => JSON.parse(JSON.stringify(value));
 
+{
+  vm.runInContext(fs.readFileSync(path.join(__dirname, "../src/RichCommentLifecycle.js"), "utf8"), context);
+  const comments = Array.from({ length: 120 }, (_, index) => ({ type: "TextNote", text: "正文", mnCommentId: String(index) }));
+  let reads = 0;
+  const card = { noteId: "fold-perf", comments, appendTextComment() {}, setCommentsCollapsed() {},
+    commentState() {
+      reads++;
+      return { ok: true, noteid: this.noteId, revision: "r", comments: comments.map((_, i) => ({
+        index: i + 1, ownerNoteId: i === 0 ? "other" : this.noteId, collapsed: i === 1,
+      })) };
+    },
+  };
+  const projection = data.getNoteSnapshot(card);
+  assert.equal(projection.comments[0].richEditing.supported, false);
+  assert.equal(projection.comments[1].richEditing.supported, true);
+  assert.equal(projection.comments[1].collapsed, true);
+  assert.equal(reads, 1, "snapshot and rich edit eligibility should share one native fold projection");
+  delete context.__MN_RICH_COMMENTS_MNCommentManagerAddon__;
+}
+
 const snapshot = data.getNoteSnapshot(A);
 assert.strictEqual(snapshot.commentFold.supported, true);
 assert.strictEqual(snapshot.commentFold.revision, "A-1");
@@ -159,6 +179,22 @@ const wrongState = makeNote("wrong-state", ["TextNote"]);
 wrongState.setReceiptTransform((receipt) => ({ ...receipt, comments: receipt.comments.map((comment) => ({ ...comment, collapsed: false })) }));
 assert.throws(() => folding.setCollapsed(wrongState, [0], true, "wrong-state-1"), (error) => error.code === "COMMENT_NOT_PERSISTED");
 const readFailure = makeNote("read-failure", ["TextNote"]);
+for (const [initial, reported] of [[false, 0], [true, 1]]) {
+  const target = makeNote("inconsistent-count-" + reported, ["TextNote"]);
+  target.comments[0].collapsed = initial;
+  const revision = folding.read(target).revision;
+  target.setReceiptTransform(receipt => ({ ...receipt, changedCount: reported }));
+  const before = writes.length;
+  assert.throws(() => folding.setCollapsed(target, [0], true, revision), error => error.code === "COMMENT_NOT_PERSISTED");
+  assert.equal(writes.length, before + 1, "an inconsistent receipt must not retry the write");
+}
+{
+  const target = makeNote("collateral", ["TextNote", "TextNote"]);
+  target.setReceiptTransform(receipt => ({
+    ...receipt, comments: receipt.comments.map(row => ({ ...row, collapsed: true })),
+  }));
+  assert.throws(() => folding.setCollapsed(target, [0], true, "collateral-1"), error => error.code === "COMMENT_NOT_PERSISTED");
+}
 readFailure.setMode("read-error");
 const beforeReadFailure = writes.length;
 assert.throws(() => folding.setCollapsed(readFailure, [0], true, "read-failure-1"), (error) => error.code === "READ_ONLY");

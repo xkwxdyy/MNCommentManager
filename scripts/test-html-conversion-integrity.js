@@ -8,27 +8,37 @@ function run(mode, batch = false, multiple = false) {
   const original = { type: 'HtmlNote', text: '**[中文](https://example.test)**', html: '<b><a href="https://example.test">中文</a></b>' };
   if (mode === 'unsupported') original.html = '<p style="color:red">中文</p>';
   if (mode === 'missing-html') delete original.html;
+  if (mode.startsWith('field-')) Object.assign(original, {field:'题解',fieldLabel:true});
   const other = { type: 'TextNote', text: 'keep me', markdown: false };
   const note = { noteId: 'N', notebookId: 'B', comments: [original, other],
     appendMarkdownComment(text) { events.push('append'); if (mode === 'append-throw') throw Error('append failed'); if (mode === 'append-silent' || (mode === 'partial' && events.filter(e => e === 'append').length === 2)) return; this.comments.push({ type: 'TextNote', text: mode === 'wrong-text' ? 'wrong' : text, markdown: mode !== 'plain' }); },
+    setCommentField(index, field, fieldLabel) {
+      events.push('field:' + index);
+      if (mode === 'field-throw') throw Error('field write failed');
+      if (mode !== 'field-silent') Object.assign(this.comments[index], {field, fieldLabel});
+      if (mode === 'field-throw-after') throw Error('failed after writing field');
+    },
     moveComment(from, to) { events.push('move'); if (mode === 'move-throw') throw Error('move failed'); if (mode === 'move-silent') return; this.comments.splice(to, 0, this.comments.splice(from, 1)[0]); },
     removeCommentByIndex(index) { events.push('remove'); if (mode === 'remove-throw') throw Error('remove failed'); if (mode === 'remove-silent') return; this.comments.splice(index, 1); },
     refresh() { events.push('refresh'); }
   };
   if (multiple) note.comments.push({ type: 'HtmlNote', text: 'second HTML', html: '<i>second HTML</i>' });
-  const snapshot = target => ({ noteId: target.noteId, comments: target.comments.map((c, index) => ({ index, originalType: c.type, type: c.type === 'HtmlNote' ? 'HtmlComment' : (c.markdown ? 'markdownComment' : 'textComment'), text: c.text, capabilities: { isHtml: c.type === 'HtmlNote', isMarkdown: c.markdown === true } })) });
+  let snapshots = 0;
+  const snapshot = target => (++snapshots, { noteId: target.noteId, comments: target.comments.map((c, index) => ({ index, originalType: c.type, type: c.type === 'HtmlNote' ? 'HtmlComment' : (c.markdown ? 'markdownComment' : 'textComment'), text: c.text, capabilities: { isHtml: c.type === 'HtmlNote', isMarkdown: c.markdown === true } })) });
   const context = vm.createContext({ console, MNUtil: { showHUD(text) { events.push('hud:' + text); }, refreshAfterDBChanged() { events.push('db-refresh'); } }, __MN_UNDO_GROUPING_MNCommentManagerAddon: { run(_a, _o, fn) { return fn(); } }, __MN_COMMENT_DATA__: { getWrappedNoteById() { return note; }, getNoteSnapshot: snapshot } });
   vm.runInContext(fs.readFileSync(process.env.MNCM_HTML_SOURCE || path.join(__dirname, '../src/CommentHtmlConversion.js'), 'utf8'), context);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '../src/CommentModuleRules.js'), 'utf8'), context);
   vm.runInContext(source, context);
   const api = context.__MN_COMMENT_MUTATIONS__;
   const result = batch ? api.convertHtmlCommentsToMarkdownForNotes([note], {allowSingle: true}) : api.convertHtmlCommentsToMarkdown('N', multiple ? [0, 2] : [0]);
-  return { note, original, other, events, result, stats: result.stats || result, api };
+  return { note, original, other, events, result, stats: result.stats || result, api, snapshots, html: context.__MN_COMMENT_HTML__ };
 }
 for (const mode of ['append-silent', 'append-throw', 'wrong-text', 'plain', 'move-silent', 'move-throw']) {
   const t = run(mode);
   assert(t.note.comments.includes(t.original), mode + ': original HTML must remain');
   assert(t.note.comments.includes(t.other), mode + ': unrelated comment must remain');
-  assert(!t.events.includes('remove'), mode + ': no deletion before verification');
+  if (mode.startsWith('move-') && t.events.includes('remove')) assert.deepEqual(t.note.comments, [t.original,t.other], mode + ': only the verified staged row can be removed');
+  else assert(!t.events.includes('remove'), mode + ': no deletion before verification');
   assert.equal(t.stats.convertedComments, 0, mode);
   assert.equal(t.stats.failed, 1, mode);
   assert(t.result.statusMessage.includes('失败'), mode + ': UI must report failure');
@@ -64,6 +74,29 @@ assert(partial.note.comments.includes(partial.original));
 assert(partial.note.comments.includes(partial.other));
 assert.equal(partial.note.comments[2].text, '_second HTML_');
 assert.equal(run('remove-throw').stats.failed, 1);
+
+for (const batchMode of [false,true]) {
+  const saved = run('field-ok',batchMode);
+  assert.equal(saved.stats.convertedComments,1);
+  assert.equal(saved.note.comments[0].field,'题解');
+  assert.equal(saved.note.comments[0].fieldLabel,true);
+  assert(saved.events.includes('field:2'), 'field must be staged before source removal');
+  for (const mode of ['field-throw','field-throw-after','field-silent']) {
+    const failed = run(mode,batchMode);
+    assert.equal(failed.stats.failed,1,mode);
+    assert.equal(failed.stats.convertedComments,0,mode);
+    assert.deepEqual(failed.note.comments,[failed.original,failed.other],mode);
+  }
+}
+
+const guarded = run('unsupported');
+const expected = [guarded.html.revision(guarded.original,0)];
+guarded.original.html = '<p>同一行的新模板</p>';
+assert.throws(() => guarded.api.convertHtmlCommentsToMarkdown('N', [0], expected), e => e.code === 'COMMENT_CHANGED');
+assert(!guarded.events.includes('append'));
+assert.throws(() => guarded.api.convertHtmlCommentsToMarkdown('N', ['0x']), /位置/);
+assert.equal(good.snapshots,1,'only the returned panel snapshot should render media');
+assert.equal(run('ok',true).snapshots,0,'batch conversion must not render unrelated media');
 
 // Native RTF HtmlNote (no raw.html, uniform raw.rtf) converts cleanly to Markdown and preserves field metadata
 {
@@ -105,5 +138,12 @@ assert.equal(run('remove-throw').stats.failed, 1);
   assert.equal(card.comments[0].text, '原生富文本正文');
   assert.equal(card.comments[0].field, '证明');
   assert.equal(card.comments[0].fieldLabel, true);
+  // Cocoa saves a derived HTML preview alongside the authoritative RTF.
+  nativeRtf.html = '<p>过期的预览缓存</p>';
+  card.comments = [nativeRtf];
+  const cached = ctx.__MN_COMMENT_MUTATIONS__.convertHtmlCommentsToMarkdown('RTF-N', [0]);
+  assert.equal(cached.stats.convertedComments,1);
+  assert.equal(card.comments[0].text,'原生富文本正文');
+  assert.equal(card.comments[0].field,'证明');
 }
 console.log('HTML conversion integrity: verified append/move/delete, failure preservation, native RTF conversion, status and repeated calls passed');

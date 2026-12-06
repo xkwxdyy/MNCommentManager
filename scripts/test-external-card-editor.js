@@ -82,5 +82,13 @@ async function rejects(promise,code){await assert.rejects(promise,error=>error.c
   const commands=context.__MN_WEB_BRIDGE_COMMANDS_MNCommentManagerAddon.commands;
   assert.equal(commands.getCurrentNoteComments({controller}).noteId,A);
   assert.equal(commands.refreshCurrentNote({controller}).noteId,A);
+  const live = new Map(notes);
+  context.Database = { sharedInstance: () => ({ getNoteById: id => live.get(id) }) };
+  const disappearing = api.open(request(B,'deleted-during-switch'));
+  live.delete(B);
+  callbacks.shift()('{"ready":true}');
+  await rejects(disappearing,'TARGET_UNAVAILABLE');
+  assert.equal(controller.externalCardEditorSession.noteId,A);
+  assert.ok(notes.has(B), 'the wrapper cache still holds the removed card');
   console.log('PASS external card editor target, duplicate, drafts, late requests, timeout, window and lifecycle');
 })().catch(error=>{console.error(error);process.exitCode=1;});
