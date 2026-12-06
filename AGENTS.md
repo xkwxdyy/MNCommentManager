@@ -24,8 +24,8 @@
 - **过程文档去向**：进行中的临时草稿与日志放 `.tmp/`（不入 Git，结案即清）；已完结特性调研与审查文档统一迁入 `docs/archive/`（已由 `.ignore` 屏蔽日常检索），不作为现行规范依据。
 - **现行权威入口**：
   - 界面与组件设计：[DESIGN.md](DESIGN.md)
-  - 批量评论操作规范：[docs/batch-comment-actions.md](docs/batch-comment-actions.md)
-  - 发布记录：[docs/releases/](docs/releases/)
+  - 批量评论操作规范：[批量折叠与一致性](README.md#批量折叠与一致性)。工作区补充开发说明见本地 `docs/batch-comment-actions.md`
+  - 发布记录：[Resources/releases/](Resources/releases/)
   - 卡片菜单与工作流说明：[README.native-card-menu.md](README.native-card-menu.md) / [README.workflow-parameters.md](README.workflow-parameters.md)
 
 ## 文档查阅与证据
