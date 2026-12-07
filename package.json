@@ -46,7 +46,7 @@
     "check:docs-hygiene": "node scripts/check-docs-hygiene.js"
   },
   "devDependencies": {
-    "@vitejs/plugin-react": "^6.0.1",
+    "@vitejs/plugin-react": "^6.3.1",
     "clean-css": "^5.3.3",
     "html-minifier-terser": "^7.2.0",
     "jsdom": "29.0.2",
