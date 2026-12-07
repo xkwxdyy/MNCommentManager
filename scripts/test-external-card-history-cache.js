@@ -1,3 +1,4 @@
+const { runtimePath } = require("./support/runtime-paths");
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -18,7 +19,7 @@ const context = vm.createContext({
   Database: { sharedInstance: () => ({ getNoteById: id => live.get(id) }) },
   __MN_COMMENT_DATA__: { getWrappedNoteById: read, getNoteSnapshot: note => ({ noteId: note.noteId, text: note.note.text }) },
 });
-vm.runInContext(fs.readFileSync(path.join(sourceRoot, 'ExternalCardEditor.js'), 'utf8'), context);
+vm.runInContext(fs.readFileSync(runtimePath('ExternalCardEditor.js', sourceRoot), 'utf8'), context);
 const api = context.__MN_CARD_EDITOR_MNCommentManagerAddon;
 const controller = { externalCardEditorSession: { noteId: A } };
 api.register({ webController: controller });

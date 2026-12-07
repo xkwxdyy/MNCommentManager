@@ -1,4 +1,5 @@
 // Runtime module tests. Scene records and view trees below are controlled fixtures.
+const { runtimePath } = require("./support/runtime-paths");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -96,8 +97,8 @@ function fixture() {
   });
   context.MNUtil.notebookController = { notebookId: "notebook1", view: { hidden: false },
     get mindmapView() { return { selViewLst: [{ note: { note: notes[selectedId] } }] }; } };
-  vm.runInContext(fs.readFileSync(path.join(runtime, "NoteAccess.js"), "utf8"), context);
-  for (const name of ["NativeMenuVisibility", "NativeCardMenuActions"]) vm.runInContext(fs.readFileSync(path.join(runtime, name + ".js"), "utf8"), context, { filename: name + ".js" });
+  vm.runInContext(fs.readFileSync(runtimePath("NoteAccess.js", runtime), "utf8"), context);
+  for (const name of ["NativeMenuVisibility", "NativeCardMenuActions"]) vm.runInContext(fs.readFileSync(runtimePath(name + ".js", runtime), "utf8"), context, { filename: name + ".js" });
   const api = context.__MN_NATIVE_CARD_MENU_MNCommentManagerAddon;
   function tick(seconds) {
     const pending = timers.splice(0);

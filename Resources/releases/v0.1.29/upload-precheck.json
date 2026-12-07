@@ -1,5 +1,5 @@
 {
-  "package": "/private/tmp/mncommentmanager-release-v0.1.29-20261019/Resources/releases/v0.1.29/artifact/mn-comment-manager-v0.1.29.mnaddon",
+  "package": "$RELEASE_WORKTREE/Resources/releases/v0.1.29/artifact/mn-comment-manager-v0.1.29.mnaddon",
   "plugin": "mncommentmanager",
   "channel": "stable",
   "builtOn": "2026-10-19",

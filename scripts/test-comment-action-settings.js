@@ -1,6 +1,6 @@
+const { runtimePath } = require("./support/runtime-paths");
 const assert = require("assert");
 const fs = require("fs");
-const path = require("path");
 const vm = require("vm");
 
 const store = new Map();
@@ -17,7 +17,7 @@ const context = {
   },
 };
 vm.createContext(context);
-vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "src", "CommentActionSettings.js"), "utf8"), context);
+vm.runInContext(fs.readFileSync(runtimePath("CommentActionSettings.js"), "utf8"), context);
 
 const settings = context.__MN_COMMENT_ACTION_SETTINGS__;
 assert.deepStrictEqual(JSON.parse(JSON.stringify(settings.getSettings())), {
@@ -75,7 +75,7 @@ assert.deepStrictEqual(JSON.parse(JSON.stringify(settings.updateSettings({ merge
 assert.strictEqual(settings.updateSettings({ showImageExcerptText: true }).showImageExcerptText, true);
 assert.strictEqual(store.get("mncommentmanager_show_image_excerpt_text"), true);
 // Reload the module to verify the preference survives a new plugin session.
-vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "src", "CommentActionSettings.js"), "utf8"), context);
+vm.runInContext(fs.readFileSync(runtimePath("CommentActionSettings.js"), "utf8"), context);
 assert.strictEqual(context.__MN_COMMENT_ACTION_SETTINGS__.getSettings().showImageExcerptText, true);
 assert.strictEqual(settings.updateSettings({ showImageExcerptText: "false" }).showImageExcerptText, true);
 assert.strictEqual(settings.updateSettings({ showImageExcerptText: false }).showImageExcerptText, false);
@@ -84,7 +84,7 @@ assert.strictEqual(settings.getSettings().mergeToExcerptDefault, true);
 console.log("comment action settings tests passed");
 
 assert.strictEqual(settings.updateSettings({ managementTapAction: "quickInput", addHoldAction: "none", showQuickCommentButton: false }).managementTapAction, "quickInput");
-vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "src", "CommentActionSettings.js"), "utf8"), context);
+vm.runInContext(fs.readFileSync(runtimePath("CommentActionSettings.js"), "utf8"), context);
 assert.strictEqual(context.__MN_COMMENT_ACTION_SETTINGS__.getSettings().addHoldAction, "none");
 assert.strictEqual(context.__MN_COMMENT_ACTION_SETTINGS__.getSettings().showQuickCommentButton, false);
 assert.throws(() => settings.updateSettings({ managementTapAction: "invalid" }), /动作无效/);
@@ -94,7 +94,7 @@ assert.strictEqual(settings.getSettings().addTapAction, "quickInput");
 assert.strictEqual(settings.getQuickCommentMarkdown(), false);
 settings.setQuickCommentMarkdown(true);
 assert.strictEqual(store.get('mncommentmanager_quick_comment_markdown'), true);
-vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'src', 'CommentActionSettings.js'), 'utf8'), context);
+vm.runInContext(fs.readFileSync(runtimePath('CommentActionSettings.js'), 'utf8'), context);
 assert.strictEqual(context.__MN_COMMENT_ACTION_SETTINGS__.getQuickCommentMarkdown(), true);
 settings.setQuickCommentMarkdown(false);
 assert.strictEqual(settings.getQuickCommentMarkdown(), false);
@@ -104,14 +104,14 @@ assert.strictEqual(settings.getQuickCommentMarkdown(), false);
 
 assert.strictEqual(settings.updateSettings({ showExcerptMoveNotice: false }).showExcerptMoveNotice, false);
 assert.strictEqual(store.get("mncommentmanager_show_excerpt_move_notice"), false);
-vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "src", "CommentActionSettings.js"), "utf8"), context);
+vm.runInContext(fs.readFileSync(runtimePath("CommentActionSettings.js"), "utf8"), context);
 assert.strictEqual(context.__MN_COMMENT_ACTION_SETTINGS__.getSettings().showExcerptMoveNotice, false);
 assert.strictEqual(settings.updateSettings({ showExcerptMoveNotice: "true" }).showExcerptMoveNotice, false);
 assert.strictEqual(settings.updateSettings({ showExcerptMoveNotice: true }).showExcerptMoveNotice, true);
 
 const order = ["move", "add", "management"];
 settings.updateSettings({ showManagementButton: false, showMoveCommentButton: false, dynamicButtonOrder: order });
-vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "src", "CommentActionSettings.js"), "utf8"), context);
+vm.runInContext(fs.readFileSync(runtimePath("CommentActionSettings.js"), "utf8"), context);
 const reloaded = context.__MN_COMMENT_ACTION_SETTINGS__.getSettings();
 assert.strictEqual(reloaded.showManagementButton, false);
 assert.strictEqual(reloaded.showMoveCommentButton, false);
@@ -142,7 +142,7 @@ function failingPreferences(failure) {
     standardUserDefaults() { calls.open++; return native; },
   } });
   for (const file of ['CommentActionSettings', 'WebBridgeCommands']) {
-    vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'src', file + '.js'), 'utf8'), ctx);
+    vm.runInContext(fs.readFileSync(runtimePath(file + '.js'), 'utf8'), ctx);
   }
   return { values, calls, api: ctx.__MN_COMMENT_ACTION_SETTINGS__, commands: ctx.__MN_WEB_BRIDGE_COMMANDS_MNCommentManagerAddon.commands };
 }

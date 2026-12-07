@@ -1,9 +1,9 @@
+const { runtimePath } = require("./support/runtime-paths");
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
-const path = require('node:path');
 const { test } = require('node:test');
-const source = fs.readFileSync(process.env.MNCM_UPDATER_SOURCE || path.join(__dirname, '../src/AddonUpdater.js'), 'utf8');
+const source = fs.readFileSync(process.env.MNCM_UPDATER_SOURCE || runtimePath("AddonUpdater.js"), 'utf8');
 const id = 'marginnote.extension.mncommentmanager';
 const main = '/extensions/' + id;
 const required = ['main.js', 'MNCommentManagerAddon.js', 'CommentData.js', 'QuickCommentController.js',

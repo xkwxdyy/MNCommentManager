@@ -1,3 +1,4 @@
+const { runtimePath } = require("./support/runtime-paths");
 const assert = require("assert");
 const fs = require("fs");
 const path = require("path");
@@ -438,7 +439,7 @@ function makeContext(send) {
   assert.ok(styles.includes(".invalid-link-cleanup-dialog .dialog-actions {\n    align-items: stretch;\n    flex-direction: column;\n  }"), "narrow screens must keep all dialog actions reachable without horizontal compression");
   assert.ok(!styles.includes(".invalid-link-cleanup-dialog .dialog-actions {\n    align-items: stretch;\n    flex-direction: column-reverse;"), "visual order must not diverge from DOM and keyboard order");
 
-  const bridgeSource = fs.readFileSync(path.join(root, "src", "WebBridgeCommands.js"), "utf8");
+  const bridgeSource = fs.readFileSync(runtimePath("WebBridgeCommands.js"), "utf8");
   assert.ok(bridgeSource.includes("expectedSignature: payload && payload.expectedSignature"));
   assert.ok(bridgeSource.includes("mode: payload && payload.mode"));
   assert.ok(bridgeSource.includes("return Object.assign({}, result, { snapshot: __MN_COMMENT_DATA__.getNoteSnapshot(note) })"));

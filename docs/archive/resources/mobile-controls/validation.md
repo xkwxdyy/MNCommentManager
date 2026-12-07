@@ -8,6 +8,6 @@
 
 本地预览保留在：
 
-`/Users/xiakangwei/.codex/visualizations/2026/10/11/01a12b29-c220-7b60-aa8d-a234a4339a5f/mobile-controls-preview/index.html`
+`$LOCAL_ARTIFACTS/mobile-controls-preview/index.html`
 
 真实 iPhone、iPad 和 MarginNote 仍需验收按钮中心及边缘点击、缩放拖动与双击、横屏、系统字体设置、软键盘以及菜单键盘焦点。原生手柄行为未因本次修复改变。问题 [Issue #62](https://github.com/xkwxdyy/MNCommentManager/issues/62) 保持开放；本次未提交、推送或发布。

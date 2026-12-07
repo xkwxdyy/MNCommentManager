@@ -1,9 +1,9 @@
+const { runtimePath } = require("./support/runtime-paths");
 const assert = require("assert");
 const fs = require("fs");
-const path = require("path");
 const vm = require("vm");
 
-const source = fs.readFileSync(path.join(__dirname, "../src/CommentData.js"), "utf8");
+const source = fs.readFileSync(runtimePath("CommentData.js"), "utf8");
 const context = vm.createContext({
   console,
   Array,
@@ -44,8 +44,8 @@ const context = vm.createContext({
   },
 });
 
-vm.runInContext(fs.readFileSync(path.join(__dirname, "../src/NoteAccess.js"), "utf8"), context);
-vm.runInContext(fs.readFileSync(path.join(__dirname, "../src/CommentFoldState.js"), "utf8"), context);
+vm.runInContext(fs.readFileSync(runtimePath("NoteAccess.js"), "utf8"), context);
+vm.runInContext(fs.readFileSync(runtimePath("CommentFoldState.js"), "utf8"), context);
 vm.runInContext(source, context, { filename: "CommentData.js" });
 
 const snapshot = context.__MN_COMMENT_DATA__.getNoteSnapshot({
@@ -161,10 +161,10 @@ const editContext = vm.createContext({
     },
   },
 });
-vm.runInContext(fs.readFileSync(path.join(__dirname, "../src/NoteAccess.js"), "utf8"), editContext);
-vm.runInContext(fs.readFileSync(path.join(__dirname, "../src/CommentFoldState.js"), "utf8"), editContext);
-vm.runInContext(fs.readFileSync(path.join(__dirname, "../src/CommentData.js"), "utf8"), editContext, { filename: "CommentData.js" });
-vm.runInContext(fs.readFileSync(path.join(__dirname, "../src/CommentMutations.js"), "utf8"), editContext, { filename: "CommentMutations.js" });
+vm.runInContext(fs.readFileSync(runtimePath("NoteAccess.js"), "utf8"), editContext);
+vm.runInContext(fs.readFileSync(runtimePath("CommentFoldState.js"), "utf8"), editContext);
+vm.runInContext(fs.readFileSync(runtimePath("CommentData.js"), "utf8"), editContext, { filename: "CommentData.js" });
+vm.runInContext(fs.readFileSync(runtimePath("CommentMutations.js"), "utf8"), editContext, { filename: "CommentMutations.js" });
 
 editContext.__MN_COMMENT_MUTATIONS__.editCommentText(
   editNote.noteId,

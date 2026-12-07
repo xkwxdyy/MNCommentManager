@@ -83,6 +83,6 @@
 
 ## 审查判断
 
-功能目的明确，复用已有移动与撤销实现的方向合理。当前版本适合作为实验包继续验证；评论目标一致性、关闭与切换清理、窄窗口适配完成前，不建议合入正式版本。当前授权仅为分析，项目源码与安装状态未改动。
+功能目的明确，复用已有移动与撤销实现的方向合理。当前版本适合作为实验包继续验证；评论目标一致性、关闭与切换清理、窄窗口适配完成前，不建议合入正式版本。本轮仅分析，项目源码与安装状态未改动。
 
-已按项目持续授权分别建立并回读核对 [Issue #78](https://github.com/xkwxdyy/MNCommentManager/issues/78)、[Issue #79](https://github.com/xkwxdyy/MNCommentManager/issues/79)、[Issue #80](https://github.com/xkwxdyy/MNCommentManager/issues/80)，依次跟踪错误评论目标、状态残留和窄窗口越界。问题均保持开放，写入回执见 `issue-receipts.json`。
+已分别建立并回读核对 [Issue #78](https://github.com/xkwxdyy/MNCommentManager/issues/78)、[Issue #79](https://github.com/xkwxdyy/MNCommentManager/issues/79)、[Issue #80](https://github.com/xkwxdyy/MNCommentManager/issues/80)，依次跟踪错误评论目标、状态残留和窄窗口越界。问题均保持开放，写入回执见 `issue-receipts.json`。

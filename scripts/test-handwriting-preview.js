@@ -1,14 +1,15 @@
+const { runtimePath } = require("./support/runtime-paths");
 const assert = require("assert");
 const fs = require("fs");
 const path = require("path");
 const vm = require("vm");
 
 const rootDir = path.join(__dirname, "..");
-const previewSource = fs.readFileSync(path.join(rootDir, "src/HandwritingPreview.js"), "utf8");
-const commentDataSource = fs.readFileSync(path.join(rootDir, "src/CommentData.js"), "utf8");
+const previewSource = fs.readFileSync(runtimePath("HandwritingPreview.js"), "utf8");
+const commentDataSource = fs.readFileSync(runtimePath("CommentData.js"), "utf8");
 const appSource = fs.readFileSync(path.join(rootDir, "web/src/App.jsx"), "utf8");
 const cssSource = fs.readFileSync(path.join(rootDir, "web/src/styles.css"), "utf8");
-const panelSource = fs.readFileSync(path.join(rootDir, "src/WebPanelController.js"), "utf8");
+const panelSource = fs.readFileSync(runtimePath("WebPanelController.js"), "utf8");
 
 const { drawing } = require("./fixtures/handwriting.js");
 function createInkArchive() { return drawing().toString("base64"); }
@@ -61,9 +62,9 @@ const context = vm.createContext({
   },
 });
 
-vm.runInContext(fs.readFileSync(path.join(rootDir, "src/HandwritingDecoder.js"), "utf8"), context);
+vm.runInContext(fs.readFileSync(runtimePath("HandwritingDecoder.js"), "utf8"), context);
 vm.runInContext(previewSource, context, { filename: "HandwritingPreview.js" });
-vm.runInContext(fs.readFileSync(path.join(rootDir, "src/CommentFoldState.js"), "utf8"), context);
+vm.runInContext(fs.readFileSync(runtimePath("CommentFoldState.js"), "utf8"), context);
 vm.runInContext(commentDataSource, context, { filename: "CommentData.js" });
 
 const rendered = context.__MN_HANDWRITING_PREVIEW_MNCommentManagerAddon.renderMediaDataURI("drawing");

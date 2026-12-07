@@ -1,3 +1,4 @@
+const { runtimePath } = require("./support/runtime-paths");
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const copy=value=>JSON.parse(JSON.stringify(value,(k,v)=>k==='rtf'?{value:v.value}:v));
 function data(value){return {value,base64Encoding(){return Buffer.from(value).toString('base64');}};}
@@ -11,7 +12,7 @@ function setup(mode='ok',refreshMode='mnutil'){
  const undo={canUndo:()=>!!saved,undo(){nativeUndos++;if(saved){restore(saved);saved=null;}}};
  const context=vm.createContext({console,Map,Date,Math,Database:{sharedInstance:()=>({savedb(){}})},UndoManager:{sharedInstance:()=>undo},MNUtil:{dataToString:d=>d.value,app:{refreshAfterDBChanged:id=>events.push("app-refresh:"+id)}},__MN_UNDO_GROUPING_MNCommentManagerAddon:{run(action,_opts,block){groups.push(action);events.push("group-start");saved=copy(n.comments);try{last=block();return last;}finally{events.push("group-end");}}},__MN_COMMENT_DATA__:{getWrappedNoteById:id=>id==='N'?n:null,getNoteSnapshot:note=>({noteId:'N',comments:note.comments.map((c,index)=>({index,text:c.text,type:c.type}))})}});
  if(refreshMode==='mnutil')context.MNUtil.refreshAfterDBChanged=id=>events.push('native-refresh:'+id);
- for(const file of ['CommentRichFormat.js','CommentMutations.js','CommentMarkdown.js','RichCommentLifecycle.js','CommentFormatBrush.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../src',file),'utf8'),context);
+ for(const file of ['CommentRichFormat.js','CommentMutations.js','CommentMarkdown.js','RichCommentLifecycle.js','CommentFormatBrush.js'])vm.runInContext(fs.readFileSync(runtimePath(file),'utf8'),context);
  return {api:context.__MN_COMMENT_FORMAT_BRUSH__,n,groups,events,undo,get writes(){return writes;},get nativeUndos(){return nativeUndos;},before:()=>copy(n.comments),format:c=>JSON.parse(JSON.stringify(context.__MN_COMMENT_RICH_FORMAT__.describe(c).style))};
 }
 {

@@ -1,11 +1,12 @@
 #!/usr/bin/env node
+const { runtimePath } = require("./support/runtime-paths");
 "use strict";
 
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
-const modulePath = path.resolve(process.argv[2] || path.join(__dirname, "../src/NativeSceneEntries.js"));
+const modulePath = path.resolve(process.argv[2] || runtimePath("NativeSceneEntries.js"));
 const nativeManager = "addon.marginnote.extension.mncommentmanager.nativeCommentManager:";
 const nativeAdd = "addon.marginnote.extension.mncommentmanager.nativeAddComment:";
 const addonID = "marginnote.extension.mncommentmanager";
@@ -19,11 +20,11 @@ function equal(actual, expected, label) {
 function fixture() {
   const state = {
     mac: true, immersive: true, active: { templateId: "u-scene_01", allowed: true },
-    app: { documentPath: "/test document/root/" }, paths: [], parses: 0, files: {},
+    app: { documentPath: "/test document/scene-root/" }, paths: [], parses: 0, files: {},
     parseOverride: undefined,
   };
   const template = { schema: 3, id: state.active.templateId, plugins: [addonID], selectionMenu: { cards: [nativeManager, nativeAdd] } };
-  state.files["/test document/root/ImmersiveTemplates/u-scene_01.json"] = JSON.stringify(template);
+  state.files["/test document/scene-root/ImmersiveTemplates/u-scene_01.json"] = JSON.stringify(template);
   const context = vm.createContext({
     MNUtil: {
       isMacOS: () => state.mac,
@@ -50,7 +51,7 @@ function fixture() {
     state, context, template,
     read: () => context.__MN_NATIVE_SCENE_ENTRIES_MNCommentManagerAddon.read(),
     status: () => context.__MN_NATIVE_SCENE_ENTRIES_MNCommentManagerAddon.status(),
-    save(value = template) { state.files["/test document/root/ImmersiveTemplates/u-scene_01.json"] = JSON.stringify(value); },
+    save(value = template) { state.files["/test document/scene-root/ImmersiveTemplates/u-scene_01.json"] = JSON.stringify(value); },
   };
 }
 
@@ -62,7 +63,7 @@ equal(valid.status().cardsArray, true, "successful diagnostics confirm only the 
 const detachedStatus = valid.status();
 detachedStatus.phase = "corrupted";
 equal(valid.status().phase, "ready", "diagnostic snapshot cannot mutate stored status");
-equal(valid.state.paths, ["/test document/root/ImmersiveTemplates/u-scene_01.json"], "only exact validated template file is read");
+equal(valid.state.paths, ["/test document/scene-root/ImmersiveTemplates/u-scene_01.json"], "only exact validated template file is read");
 equal(valid.state.parses, 1, "native JSON parser is used");
 const firstRead = valid.read();
 firstRead.commands.pop();
@@ -71,9 +72,9 @@ valid.template.selectionMenu.cards = [nativeAdd];
 valid.save();
 equal(valid.read(), { scene: "u-scene_01", commands: [nativeAdd] }, "editing the same template is observed without caching");
 valid.state.active = { templateId: "next-scene", allowed: true };
-valid.state.files["/test document/root/ImmersiveTemplates/next-scene.json"] = JSON.stringify({ schema: 3, id: "next-scene", plugins: [addonID], selectionMenu: { cards: [] } });
+valid.state.files["/test document/scene-root/ImmersiveTemplates/next-scene.json"] = JSON.stringify({ schema: 3, id: "next-scene", plugins: [addonID], selectionMenu: { cards: [] } });
 equal(valid.read(), { scene: "next-scene", commands: [] }, "template switch is read even while immersive mode remains true");
-equal(valid.state.paths.at(-1), "/test document/root/ImmersiveTemplates/next-scene.json", "switch uses only next scene path");
+equal(valid.state.paths.at(-1), "/test document/scene-root/ImmersiveTemplates/next-scene.json", "switch uses only next scene path");
 valid.state.immersive = false;
 equal(valid.read(), null, "same getter outside immersive mode is not the active scene");
 valid.state.immersive = true;
@@ -81,7 +82,7 @@ valid.state.active.allowed = false;
 equal(valid.read(), { scene: "next-scene", commands: [] }, "timer callback getter identity loss uses explicit file permission");
 equal(valid.status().templateAllowed, false, "getter permission is retained as a diagnostic");
 equal(valid.status().fileAllowed, true, "file permission establishes current scene participation");
-valid.state.files["/test document/root/ImmersiveTemplates/next-scene.json"] = JSON.stringify({ schema: 3, id: "next-scene", plugins: [], selectionMenu: { cards: [] } });
+valid.state.files["/test document/scene-root/ImmersiveTemplates/next-scene.json"] = JSON.stringify({ schema: 3, id: "next-scene", plugins: [], selectionMenu: { cards: [] } });
 equal(valid.read(), null, "same-scene plugin removal is observed immediately without caching");
 equal(valid.status().fileAllowed, false, "removed addon is reported disallowed by file");
 
@@ -109,7 +110,7 @@ for (const templateId of [undefined, null, false, 3, "", ".", "..", "../escape",
 const maxId = fixture();
 const boundaryId = "A".repeat(128);
 maxId.state.active.templateId = boundaryId;
-maxId.state.files[`/test document/root/ImmersiveTemplates/${boundaryId}.json`] = JSON.stringify({ schema: 3, id: boundaryId, plugins: [addonID], selectionMenu: { cards: [] } });
+maxId.state.files[`/test document/scene-root/ImmersiveTemplates/${boundaryId}.json`] = JSON.stringify({ schema: 3, id: boundaryId, plugins: [addonID], selectionMenu: { cards: [] } });
 equal(maxId.read(), { scene: boundaryId, commands: [] }, "128-character safe id is allowed");
 
 for (const documentPath of [undefined, null, 1, "", "relative/path", "/", "/root\0other"]) {
@@ -129,7 +130,7 @@ denied.state.readError = true;
 equal(denied.read(), null, "read permission failure is unknown coverage");
 for (const raw of ["", "{", "not JSON", "null", "[]", "3", '"template"']) {
   const f = fixture();
-  f.state.files["/test document/root/ImmersiveTemplates/u-scene_01.json"] = raw;
+  f.state.files["/test document/scene-root/ImmersiveTemplates/u-scene_01.json"] = raw;
   equal(f.read(), null, "empty, malformed and non-object JSON is rejected");
 }
 const parseFailure = fixture();
@@ -220,7 +221,7 @@ const diagnostics = [
   ["invalid getter permission", (f) => { f.state.active.allowed = "true"; }, { phase: "template", templateAllowed: false, templateAllowedBoolean: false, idType: "string", idValid: true }],
   ["invalid id type", (f) => { f.state.active.templateId = 12; }, { phase: "template", templateAllowed: true, idType: "number", idValid: false }],
   ["unavailable data", (f) => { f.state.files = {}; }, { phase: "data", dataFound: false }],
-  ["empty data", (f) => { f.state.files["/test document/root/ImmersiveTemplates/u-scene_01.json"] = ""; }, { phase: "data", dataFound: true, dataEmpty: true }],
+  ["empty data", (f) => { f.state.files["/test document/scene-root/ImmersiveTemplates/u-scene_01.json"] = ""; }, { phase: "data", dataFound: true, dataEmpty: true }],
   ["schema mismatch", (f) => { f.template.schema = "3"; f.save(); }, { phase: "json", schemaType: "string", schemaSupported: false, idMatches: true }],
   ["id mismatch", (f) => { f.template.id = "other"; f.save(); }, { phase: "json", schemaType: "number", schemaSupported: true, idMatches: false }],
   ["no cards", (f) => { delete f.template.selectionMenu.cards; f.save(); }, { phase: "json", selectionMenuRecord: true, hasOwnCards: false }],

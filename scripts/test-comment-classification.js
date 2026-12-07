@@ -1,3 +1,4 @@
+const { runtimePath } = require("./support/runtime-paths");
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -43,7 +44,7 @@ for(const mode of ['without-utility','legacy-static-classifier','legacy-detailed
  const c=vm.createContext({console,MNUtil:{getMediaByHash(){return null;}},MNNote:{new(){return null;}},__MN_HANDWRITING_PREVIEW_MNCommentManagerAddon:{renderMediaDataURI(){return{dataURI:'',error:'',pending:false};}}});
  if(mode!=='without-utility')c.MNComment={getCommentType:legacyType};
  if(mode==='legacy-detailed-classifier')c.MNComment.new=raw=>({type:legacyType(raw),detail:raw});
- for(const f of ['NoteAccess.js','CommentFoldState.js','CommentData.js'])vm.runInContext(fs.readFileSync(path.join(runtime,f),'utf8'),c,{filename:f});
+ for(const f of ['NoteAccess.js','CommentFoldState.js','CommentData.js'])vm.runInContext(fs.readFileSync(runtimePath(f, runtime),'utf8'),c,{filename:f});
  const note={noteId:'11111111-1111-1111-1111-111111111111',noteTitle:'分类验收',comments:cases.map(([,raw])=>({...raw}))};
  const before=JSON.stringify(note.comments),snapshot=c.__MN_COMMENT_DATA__.getNoteSnapshot(note);
  cases.forEach(([label,raw,expected],index)=>{

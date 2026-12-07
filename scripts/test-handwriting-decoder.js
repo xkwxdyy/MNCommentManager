@@ -1,3 +1,4 @@
+const { runtimePath } = require("./support/runtime-paths");
 'use strict';
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -5,9 +6,8 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { drawing, field } = require('./fixtures/handwriting.js');
 const archives = require('./fixtures/handwriting-archives.json');
-const root = path.resolve(__dirname, '..');
 const context = vm.createContext({ Uint8Array, DataView, Map, console });
-vm.runInContext(fs.readFileSync(process.argv[2] ? path.resolve(process.argv[2]) : path.join(root, "src/HandwritingDecoder.js"), 'utf8'), context);
+vm.runInContext(fs.readFileSync(process.argv[2] ? path.resolve(process.argv[2]) : runtimePath("HandwritingDecoder.js"), 'utf8'), context);
 const decoder = context["__MN_HANDWRITING_DECODER_MNCommentManagerAddon"];
 let assertions = 0;
 function equal(actual, expected) { assert.deepEqual(JSON.parse(JSON.stringify(actual)), JSON.parse(JSON.stringify(expected))); assertions += 1; }

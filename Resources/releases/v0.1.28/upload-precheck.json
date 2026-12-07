@@ -1,5 +1,5 @@
 {
-  "package": "/Users/xiakangwei/.codex/worktrees/release-v0-1-28/mncommentmanager/Resources/releases/v0.1.28/package/mn-comment-manager-v0.1.28.mnaddon",
+  "package": "$REPO/Resources/releases/v0.1.28/package/mn-comment-manager-v0.1.28.mnaddon",
   "plugin": "mncommentmanager",
   "channel": "stable",
   "builtOn": "2026-10-18",

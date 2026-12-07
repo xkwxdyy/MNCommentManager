@@ -1,3 +1,4 @@
+const { runtimePath } = require("./support/runtime-paths");
 const assert = require('node:assert/strict'),
   vm = require('node:vm'),
   fs = require('node:fs'),
@@ -137,7 +138,7 @@ function setup() {
   });
   for (const name of ['CommentRichFormat', 'CommentMarkdown', 'RichCommentLifecycle'])
     vm.runInContext(
-      fs.readFileSync(path.join(runtime, name + '.js'), 'utf8'),
+      fs.readFileSync(runtimePath(name + '.js', runtime), 'utf8'),
       context,
     );
   api = context.__MN_RICH_COMMENTS_MNCommentManagerAddon__;
@@ -338,7 +339,7 @@ console.log('Default-valued metadata and continuous undo remain valid after nati
     },
   });
   for (const name of ['CommentRichFormat', 'CommentMarkdown', 'RichCommentLifecycle']) {
-    vm.runInContext(fs.readFileSync(path.join(runtime, name + '.js'), 'utf8'), ctx);
+    vm.runInContext(fs.readFileSync(runtimePath(name + '.js', runtime), 'utf8'), ctx);
   }
   apiWithPrefs = ctx.__MN_RICH_COMMENTS_MNCommentManagerAddon__;
   const d1 = apiWithPrefs.draft({ noteId: 'C', index: null });
@@ -448,7 +449,7 @@ console.log('Default-valued metadata and continuous undo remain valid after nati
     },
   });
   for (const name of ['CommentFoldState', 'CommentRichFormat', 'CommentMarkdown', 'RichCommentLifecycle']) {
-    vm.runInContext(fs.readFileSync(path.join(runtime, name + '.js'), 'utf8'), ctx);
+    vm.runInContext(fs.readFileSync(runtimePath(name + '.js', runtime), 'utf8'), ctx);
   }
   foldApi = ctx.__MN_RICH_COMMENTS_MNCommentManagerAddon__;
   assert.equal(foldApi.access(card, card.comments[0], 0).supported, true);

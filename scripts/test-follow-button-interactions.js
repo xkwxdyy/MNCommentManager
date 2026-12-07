@@ -1,3 +1,4 @@
+const { runtimePath } = require("./support/runtime-paths");
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -23,13 +24,13 @@ function fixture(theme = 'Default', count = 4) {
   f.context.__MN_QUICK_COMMENT_MNCommentManagerAddon = { open: (_addon, scope) => { f.routes.push(['quickInput', scope.noteId]); return true; } };
   f.addon.layoutViewController = () => {};
   f.addon.webController = {};
-  vm.runInContext(fs.readFileSync(path.join(runtime, 'CommentActionUI.js'), 'utf8'), f.context);
+  vm.runInContext(fs.readFileSync(runtimePath('CommentActionUI.js', runtime), 'utf8'), f.context);
   f.actions.refreshButtons(f.addon);
   return f;
 }
 test('workflow panel handoff hides every follow entry and rejects delayed reattachment without losing its targets', () => {
   const f = fixture();
-  for (const name of ['BatchCommentActions.js', 'CommentWorkflowMenu.js']) vm.runInContext(fs.readFileSync(path.join(runtime, name), 'utf8'), f.context);
+  for (const name of ['BatchCommentActions.js', 'CommentWorkflowMenu.js']) vm.runInContext(fs.readFileSync(runtimePath(name, runtime), 'utf8'), f.context);
   const context = f.addon.dynamicCommentContext;
   const batchContext = { token: 'workflow-batch', notes: [f.notes.one, f.notes.two] };
   f.addon.batchCommentContext = batchContext;
@@ -53,7 +54,7 @@ test('workflow panel handoff hides every follow entry and rejects delayed reatta
   assert.equal(f.actions.openMenu(f.addon, button), false);
   assert.equal(f.routes.filter(route => route[0] === 'manager').length, 1);
   assert.equal(f.nativeMoves.length, 0);
-  vm.runInContext(fs.readFileSync(path.join(runtime, 'WebBridgeCommands.js'), 'utf8'), f.context);
+  vm.runInContext(fs.readFileSync(runtimePath('WebBridgeCommands.js', runtime), 'utf8'), f.context);
   f.context.__MN_WEB_API_MNCommentManagerAddon.syncCurrentNote = () => f.routes.push(['sync']);
   f.context.__MN_WEB_BRIDGE_COMMANDS_MNCommentManagerAddon.commands.workflowManagerClosed({ addon: f.addon, controller: f.addon.webController });
   assert.equal(f.addon.mncmWorkflowManagerModalOpen, false);
@@ -263,8 +264,9 @@ test('follow controls refresh normal and selected colors and icon assets across 
       assert.equal(button.image.file.includes('/dark/'), theme !== 'Default');
     }
   }
-  for (const variant of ['', 'dark']) for (const name of fs.readdirSync(path.join(runtime, 'action-icons', variant)).filter(name => name.endsWith('.png'))) {
-    const png = fs.readFileSync(path.join(runtime, 'action-icons', variant, name));
+  const icons = path.dirname(runtimePath('action-icons/add.png', runtime));
+  for (const variant of ['', 'dark']) for (const name of fs.readdirSync(path.join(icons, variant)).filter(name => name.endsWith('.png'))) {
+    const png = fs.readFileSync(path.join(icons, variant, name));
     assert.equal(png.readUInt32BE(16), 72); assert.equal(png.readUInt32BE(20), 72);
   }
 });

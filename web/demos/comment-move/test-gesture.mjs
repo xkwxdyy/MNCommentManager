@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { createMoveGesture, indexFromDrag } from './moveGesture.mjs';
+import { runtimePath } from '../../../scripts/support/runtime-paths.js';
 
 const comments = Array.from({ length: 20 }, (_, index) => ({ id: `comment-${index}` }));
 const start = { sourceId: comments[4].id, comments, startIndex: 4, pointerId: 7, x: 100, y: 200 * 4 / 19, top: 0, bottom: 200 };
@@ -235,7 +236,7 @@ test('a hold cancelled before activation neither taps nor runs an orphaned timer
 
 test('generated JSC core runs cancellation and one-release commits with injected timers, matching the ESM core', () => {
   const context = vm.createContext({});
-  vm.runInContext(readFileSync(new URL('../../../src/CommentMoveGesture.js', import.meta.url), 'utf8'), context);
+  vm.runInContext(readFileSync(runtimePath('CommentMoveGesture.js'), 'utf8'), context);
   assert.equal(vm.runInContext('typeof setTimeout', context), 'undefined');
   assert.equal(vm.runInContext('typeof clearTimeout', context), 'undefined');
   assert.deepEqual(Object.keys(context), ['__MN_COMMENT_MOVE_GESTURE_MNCommentManagerAddon']);

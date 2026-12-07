@@ -1,6 +1,6 @@
+const { runtimePath } = require("./support/runtime-paths");
 const assert = require("assert");
 const fs = require("fs");
-const path = require("path");
 const vm = require("vm");
 
 const snapshots = {
@@ -33,8 +33,8 @@ const context = {
   },
 };
 vm.createContext(context);
-vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "src", "CommentBatchEditor.js"), "utf8"), context);
-vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "src", "WebBridgeCommands.js"), "utf8"), context);
+vm.runInContext(fs.readFileSync(runtimePath("CommentBatchEditor.js"), "utf8"), context);
+vm.runInContext(fs.readFileSync(runtimePath("WebBridgeCommands.js"), "utf8"), context);
 
 const addon = {
   batchCommentContext: { token: "batch-1", notes: [notes.A, notes.B] },

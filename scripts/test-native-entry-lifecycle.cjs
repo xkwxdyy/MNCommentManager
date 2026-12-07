@@ -1,5 +1,6 @@
 // A controlled lifecycle using the real settings, scene reader, coverage and policy.
 // Host template import normalization and rendered UI remain separate Mac checks.
+const { runtimePath } = require("./support/runtime-paths");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -40,7 +41,7 @@ function fixtureWithStorage(store = new Map(), files = new Map()) {
     },
   };
   for (const name of ["CommentActionSettings", "NativeEntryPolicy", "NativeSceneEntries"]) {
-    vm.runInContext(fs.readFileSync(path.join(runtime, name + ".js"), "utf8"), f.context, { filename: name + ".js" });
+    vm.runInContext(fs.readFileSync(runtimePath(name + ".js", runtime), "utf8"), f.context, { filename: name + ".js" });
   }
   const settings = f.context.__MN_COMMENT_ACTION_SETTINGS__;
   function publish(id, cards, plugins = ["marginnote.extension.mnutils", addonID]) {

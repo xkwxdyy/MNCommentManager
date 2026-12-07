@@ -18,7 +18,7 @@
 - 原生视图模拟通过 12 个场景，确认移动结果不会新增宿主浮窗，目标摘要属于侧栏子视图，展开时控件的全局位置保持稳定。
 - 纯手势与模型测试通过 18 项。生成代码一致性、语法及相关生命周期回归通过。
 - 隔离构建、压缩脚本的包内专项测试及 ZIP 完整性检查通过。测试包 SHA-256 为 `f790cd15966e2430a252fdfac9accb6d2e04f69bbb244f5b5227753377db4c4e`，包含 41 个文件、680469 字节。
-- 测试包已按既有授权备份安装。安装内容逐文件与包内资源一致，应用已重启。仅 `CommentMoveController.js` 与 `CommentMoveViews.js` 相对此前安装发生变化。安装记录见上级目录 `local-install-report.json`。
+- 测试包已在备份旧版后安装。安装内容逐文件与包内资源一致，应用已重启。仅 `CommentMoveController.js` 与 `CommentMoveViews.js` 相对此前安装发生变化。安装记录见上级目录 `local-install-report.json`。
 
 ## 最新实际操作结果
 

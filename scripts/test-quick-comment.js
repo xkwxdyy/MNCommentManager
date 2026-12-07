@@ -1,3 +1,4 @@
+const { runtimePath } = require("./support/runtime-paths");
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
@@ -40,7 +41,7 @@ function setup(preferences = new Map(), nativePropertyBridge = false) {
     __MN_UNDO_GROUPING_MNCommentManagerAddon: { run(_name, _opts, callback) { events.push('undo-start'); const result = callback(); events.push('undo-end'); return result; } },
     __MN_DYNAMIC_COMMENT_ACTIONS__: { hideButton(addon) { addon.dynamicCommentContext = null; } },
   });
-  for (const file of ['NoteAccess', 'CommentActionSettings', 'CommentMutations', 'PanelContentBounds', 'QuickHandwriting', 'QuickCommentController']) vm.runInContext(fs.readFileSync(`${process.env.MNCM_RUNTIME_DIR || 'src'}/${file}.js`, 'utf8'), context);
+  for (const file of ['NoteAccess', 'CommentActionSettings', 'CommentMutations', 'PanelContentBounds', 'QuickHandwriting', 'QuickCommentController']) vm.runInContext(fs.readFileSync(runtimePath(file + '.js', process.env.MNCM_RUNTIME_DIR), 'utf8'), context);
   const api = context.__MN_QUICK_COMMENT_MNCommentManagerAddon;
   const addon = { mainPath: '/addon', window: {} };
   const open = (id = 'a') => { addon.dynamicCommentContext = { noteId: id, anchorRect: { x: 20, y: 20, width: 120, height: 60 } }; api.open(addon, addon.dynamicCommentContext); return addon.quickCommentController; };

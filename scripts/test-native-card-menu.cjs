@@ -1,3 +1,4 @@
+const { runtimePath } = require("./support/runtime-paths");
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -53,8 +54,8 @@ function fixture() {
     if (!Array.isArray(focus)) throw new Error('native selection unavailable');
     return { notebookId: 'notebook-A', view: { hidden: false }, mindmapView: { selViewLst: focus.map(note => ({ note: { note } })) } };
   } });
-  vm.runInContext(fs.readFileSync(path.join(runtime, 'NoteAccess.js'), 'utf8'), context);
-  vm.runInContext(fs.readFileSync(path.join(runtime, 'NativeCardMenuActions.js'), 'utf8'), context);
+  vm.runInContext(fs.readFileSync(runtimePath('NoteAccess.js', runtime), 'utf8'), context);
+  vm.runInContext(fs.readFileSync(runtimePath('NativeCardMenuActions.js', runtime), 'utf8'), context);
   const api = context.__MN_NATIVE_CARD_MENU_MNCommentManagerAddon;
   function tick(seconds = Infinity) { const pending = timers.splice(0); pending.forEach(t => { if (!t.invalid && t.seconds <= seconds) t.cb(); else if (!t.invalid) timers.push(t); }); }
   function open(id = 'A') { focus = [notes[id]].filter(Boolean); focusError = null; api.opened(addon, { userInfo: { noteid: id, winRect: { x: 20, y: 40, width: 80, height: 44 } } }); }
@@ -151,14 +152,14 @@ test('long menu anchors to the native button and describes actual panel icons', 
   binding.hold.state = 1; f.api.pressed(f.addon, binding.hold);
   assert.equal(f.addon.mncmNativeCardMenuState.anchor.frame, binding.button.frame);
   const items = f.calls.find(x => x[0] === 'menu')[1];
-  const uiFile = fs.existsSync(path.join(runtime, 'CommentActionUI.js')) ? path.join(runtime, 'CommentActionUI.js') : path.resolve(__dirname, '../src/CommentActionUI.js');
+  const uiFile = fs.existsSync(runtimePath('CommentActionUI.js', runtime)) ? runtimePath('CommentActionUI.js', runtime) : runtimePath("CommentActionUI.js");
   vm.runInContext(fs.readFileSync(uiFile, 'utf8'), f.context);
   const ui = f.context.__MN_COMMENT_ACTION_UI_MNCommentManagerAddon;
   assert.deepEqual(Array.from(items.slice(0, 3), item => ui.describe(item).icon), ['organize', 'manager', 'add']);
   assert(items.slice(0, 3).every(item => ui.describe(item).group === '打开面板'));
 });
-if (fs.existsSync(path.join(runtime, "MNCommentManagerAddon.js"))) {
-  const source = fs.readFileSync(path.join(runtime, 'MNCommentManagerAddon.js'), 'utf8');
+if (fs.existsSync(runtimePath("MNCommentManagerAddon.js", runtime))) {
+  const source = fs.readFileSync(runtimePath('MNCommentManagerAddon.js', runtime), 'utf8');
   const f = fixture(); f.context.JSB = { defineClass: (_, members) => members }; f.context.self = f.addon;
   vm.runInContext(source, f.context); const callbacks = f.context.createMNCommentManagerAddon('/test');
   for (const key of ['queryCardCommandsForNote', 'runCardCommandForNote', 'mncmNativeCardMenuGesture', 'mncmNativeCardMenuAction']) assert.equal(typeof callbacks[key], 'function');

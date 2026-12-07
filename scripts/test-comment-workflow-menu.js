@@ -1,13 +1,13 @@
+const { runtimePath } = require("./support/runtime-paths");
 const assert = require('assert');
 const fs = require('fs');
-const path = require('path');
 const vm = require('vm');
 const presentations = [], hud = [];
 const context = vm.createContext({ console: { log() {} }, MNUtil: {
   getPopoverAndPresent(button, items, width, position) { presentations.push({ button, items, width, position }); return {}; },
   showHUD(message) { hud.push(message); },
 } });
-const load = (name) => vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'src', `${name}.js`), 'utf8'), context);
+const load = (name) => vm.runInContext(fs.readFileSync(runtimePath(`${name}.js`), 'utf8'), context);
 load('CommentWorkflowStore');
 const store = context.__MN_COMMENT_WORKFLOW_STORE__;
 let workflows = store.templates().concat([

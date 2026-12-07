@@ -1,5 +1,5 @@
 
- RUN  v4.1.5 /Users/xiakangwei/Nutstore/MarginNote/MarginNote Develop/MarginNote Addon/Projects/mncommentmanager
+ RUN  v4.1.5 $REPO
 
 
  Test Files  2 passed (2)

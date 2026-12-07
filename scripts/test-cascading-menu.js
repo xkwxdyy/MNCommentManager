@@ -1,9 +1,9 @@
+const { runtimePath } = require("./support/runtime-paths");
 'use strict';
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const path = require('node:path');
 const vm = require('node:vm');
-const code = fs.readFileSync(path.resolve(__dirname, '../src/CascadingMenu.js'), 'utf8');
+const code = fs.readFileSync(runtimePath("CascadingMenu.js"), 'utf8');
 class Menu {
   constructor(width) { this.width = width; }
   static new(anchor, width) { return new this(width); }
@@ -85,7 +85,7 @@ const flush = () => new Promise(resolve => setImmediate(resolve));
   ctx.MenuDev = Menu;
   let valid = true;handle = api.present(owner, anchor, [leaf], { ...options, valid: () => valid });valid = false;handle.menu._selectRow(handle.menu._panels[0], 0);await flush();assert.equal(calls.length, 1);
 
-  vm.runInContext(fs.readFileSync(path.resolve(__dirname, '../src/CommentActionUI.js'), 'utf8'), ctx);
+  vm.runInContext(fs.readFileSync(runtimePath("CommentActionUI.js"), 'utf8'), ctx);
   const ui = ctx.__MN_COMMENT_ACTION_UI_MNCommentManagerAddon;
   ui.image = () => null;
   let actual = [], mode;

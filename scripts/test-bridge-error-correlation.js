@@ -1,10 +1,11 @@
+const { runtimePath } = require("./support/runtime-paths");
 const assert = require("assert");
 const fs = require("fs");
 const path = require("path");
 const vm = require("vm");
 
 const rootDir = path.join(__dirname, "..");
-const panelSource = fs.readFileSync(path.join(rootDir, "src/WebPanelController.js"), "utf8");
+const panelSource = fs.readFileSync(runtimePath("WebPanelController.js"), "utf8");
 const bridgeSource = fs
   .readFileSync(path.join(rootDir, "web/src/lib/mnBridge.js"), "utf8")
   .replace(/export default MNBridge;\s*$/, "globalThis.__MNBridgeForTest = MNBridge;");

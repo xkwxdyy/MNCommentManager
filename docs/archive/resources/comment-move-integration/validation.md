@@ -28,7 +28,7 @@
 
 Mac 上的 MarginNote 5 已成功显示卡片旁的原生侧栏，并在内容列表中选中 `UI resume edited after undo` 评论。实际点按下移后，Bridge 评论回读接口的返回结果确认该评论已移到 `UI resume keep comment` 之后。
 
-操作前后的顺序分别保存在 `before-native-selected.json`、`after-native-tap.json`。测试卡片为 `0FDB0D43-46F6-4812-9DBD-4009714CE109`，属于既有回归学习集 `136A68FE-7EF5-4DD0-90FE-1DFD5FE0F372`。`native-moved.png` 是该操作后的真实宿主截图。
+操作前后的顺序分别保存在 `before-native-selected.json`、`after-native-tap.json`。测试卡片为 `[标识已脱敏]`，属于既有回归学习集 `[标识已脱敏]`。`native-moved.png` 是该操作后的真实宿主截图。
 
 原生验收已暴露并修正以下差异：
 

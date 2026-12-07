@@ -1,3 +1,4 @@
+const { runtimePath } = require("./support/runtime-paths");
 'use strict';
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
@@ -17,8 +18,8 @@ const factory = {
 const originalFactoryMethods = { ...factory };
 const c = vm.createContext({ console, MNUtil: utility, MNNote: factory,
   __MN_COMMENT_FOLD_STATE_MNCommentManagerAddon: { read: () => ({supported: false, comments: []}) } });
-vm.runInContext(fs.readFileSync(path.join(runtime, 'NoteAccess.js'), 'utf8'), c);
-vm.runInContext(fs.readFileSync(path.join(runtime, 'CommentData.js'), 'utf8'), c);
+vm.runInContext(fs.readFileSync(runtimePath('NoteAccess.js', runtime), 'utf8'), c);
+vm.runInContext(fs.readFileSync(runtimePath('CommentData.js', runtime), 'utf8'), c);
 const a = c.__MN_NOTE_ACCESS_MNCommentManagerAddon, data = c.__MN_COMMENT_DATA__;
 assert.equal(data.getCurrentNoteSnapshot().noteId, 'SOURCE');
 assert.equal(data.getNoteSnapshot(source).excerpt.conversion.eligible, true);

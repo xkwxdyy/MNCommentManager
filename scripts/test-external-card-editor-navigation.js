@@ -1,3 +1,4 @@
+const { runtimePath } = require("./support/runtime-paths");
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -37,7 +38,7 @@ const context = vm.createContext({
   } }) },
 });
 for (const name of ['ExternalCardEditor', 'CommentMutations', 'WebBridgeCommands', 'WebPanelController']) {
-  vm.runInContext(fs.readFileSync(path.join(sourceRoot, name + '.js'), 'utf8'), context);
+  vm.runInContext(fs.readFileSync(runtimePath(name + '.js', sourceRoot), 'utf8'), context);
 }
 function send(command, payload) {
   response = null;

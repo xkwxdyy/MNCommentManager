@@ -1,0 +1,466 @@
+[
+  {
+    "source": "src/updates/AddonUpdater.js",
+    "target": "AddonUpdater.js"
+  },
+  {
+    "source": "src/native-ui/BatchCommentActions.js",
+    "target": "BatchCommentActions.js"
+  },
+  {
+    "source": "src/native-ui/CascadingMenu.js",
+    "target": "CascadingMenu.js"
+  },
+  {
+    "source": "src/native-ui/CommentActionSettings.js",
+    "target": "CommentActionSettings.js"
+  },
+  {
+    "source": "src/native-ui/CommentActionUI.js",
+    "target": "CommentActionUI.js"
+  },
+  {
+    "source": "src/comments/editing/CommentBatchEditor.js",
+    "target": "CommentBatchEditor.js"
+  },
+  {
+    "source": "src/comments/data/CommentData.js",
+    "target": "CommentData.js"
+  },
+  {
+    "source": "src/comments/data/CommentFoldState.js",
+    "target": "CommentFoldState.js"
+  },
+  {
+    "source": "src/comments/editing/CommentFormatBrush.js",
+    "target": "CommentFormatBrush.js"
+  },
+  {
+    "source": "src/comments/editing/CommentHtmlConversion.js",
+    "target": "CommentHtmlConversion.js"
+  },
+  {
+    "source": "src/comments/editing/CommentMarkdown.js",
+    "target": "CommentMarkdown.js"
+  },
+  {
+    "source": "src/comments/modules/CommentModuleOperations.js",
+    "target": "CommentModuleOperations.js"
+  },
+  {
+    "source": "src/comments/modules/CommentModuleRules.js",
+    "target": "CommentModuleRules.js"
+  },
+  {
+    "source": "src/comments/modules/CommentModuleStore.js",
+    "target": "CommentModuleStore.js"
+  },
+  {
+    "source": "src/comments/move/CommentMoveController.js",
+    "target": "CommentMoveController.js"
+  },
+  {
+    "source": "src/comments/move/CommentMoveGesture.js",
+    "target": "CommentMoveGesture.js"
+  },
+  {
+    "source": "src/comments/move/CommentMoveViews.js",
+    "target": "CommentMoveViews.js"
+  },
+  {
+    "source": "src/comments/editing/CommentMutations.js",
+    "target": "CommentMutations.js"
+  },
+  {
+    "source": "src/comments/editing/CommentRichFormat.js",
+    "target": "CommentRichFormat.js"
+  },
+  {
+    "source": "src/workflows/CommentWorkflowMenu.js",
+    "target": "CommentWorkflowMenu.js"
+  },
+  {
+    "source": "src/workflows/CommentWorkflowRegistry.js",
+    "target": "CommentWorkflowRegistry.js"
+  },
+  {
+    "source": "src/workflows/CommentWorkflowRunner.js",
+    "target": "CommentWorkflowRunner.js"
+  },
+  {
+    "source": "src/workflows/CommentWorkflowStore.js",
+    "target": "CommentWorkflowStore.js"
+  },
+  {
+    "source": "src/native-ui/DynamicCommentActions.js",
+    "target": "DynamicCommentActions.js"
+  },
+  {
+    "source": "src/native-ui/ExternalCardEditor.js",
+    "target": "ExternalCardEditor.js"
+  },
+  {
+    "source": "src/native-ui/FloatingControlLayout.js",
+    "target": "FloatingControlLayout.js"
+  },
+  {
+    "source": "src/quick-input/HandwritingDecoder.js",
+    "target": "HandwritingDecoder.js"
+  },
+  {
+    "source": "src/quick-input/HandwritingPreview.js",
+    "target": "HandwritingPreview.js"
+  },
+  {
+    "source": "src/addon/MNCommentManagerAddon.js",
+    "target": "MNCommentManagerAddon.js"
+  },
+  {
+    "source": "src/native-ui/NativeCardMenuActions.js",
+    "target": "NativeCardMenuActions.js"
+  },
+  {
+    "source": "src/native-ui/NativeEntryPolicy.js",
+    "target": "NativeEntryPolicy.js"
+  },
+  {
+    "source": "src/native-ui/NativeMenuVisibility.js",
+    "target": "NativeMenuVisibility.js"
+  },
+  {
+    "source": "src/quick-input/NativeQuickCommentController.js",
+    "target": "NativeQuickCommentController.js"
+  },
+  {
+    "source": "src/native-ui/NativeSceneEntries.js",
+    "target": "NativeSceneEntries.js"
+  },
+  {
+    "source": "src/comments/data/NoteAccess.js",
+    "target": "NoteAccess.js"
+  },
+  {
+    "source": "src/bridge/PanelContentBounds.js",
+    "target": "PanelContentBounds.js"
+  },
+  {
+    "source": "src/quick-input/QuickCommentController.js",
+    "target": "QuickCommentController.js"
+  },
+  {
+    "source": "src/quick-input/QuickHandwriting.js",
+    "target": "QuickHandwriting.js"
+  },
+  {
+    "source": "src/comments/editing/RichCommentLifecycle.js",
+    "target": "RichCommentLifecycle.js"
+  },
+  {
+    "source": "src/comments/editing/UndoGroupingHelper.js",
+    "target": "UndoGroupingHelper.js"
+  },
+  {
+    "source": "src/bridge/WebBridgeCommands.js",
+    "target": "WebBridgeCommands.js"
+  },
+  {
+    "source": "src/bridge/WebDevServerConfig.js",
+    "target": "WebDevServerConfig.js"
+  },
+  {
+    "source": "src/bridge/WebPanelController.js",
+    "target": "WebPanelController.js"
+  },
+  {
+    "source": "src/resources/action-icons/add.png",
+    "target": "action-icons/add.png"
+  },
+  {
+    "source": "src/resources/action-icons/back.png",
+    "target": "action-icons/back.png"
+  },
+  {
+    "source": "src/resources/action-icons/batch.png",
+    "target": "action-icons/batch.png"
+  },
+  {
+    "source": "src/resources/action-icons/check.png",
+    "target": "action-icons/check.png"
+  },
+  {
+    "source": "src/resources/action-icons/clear.png",
+    "target": "action-icons/clear.png"
+  },
+  {
+    "source": "src/resources/action-icons/close.png",
+    "target": "action-icons/close.png"
+  },
+  {
+    "source": "src/resources/action-icons/copy.png",
+    "target": "action-icons/copy.png"
+  },
+  {
+    "source": "src/resources/action-icons/dark/add.png",
+    "target": "action-icons/dark/add.png"
+  },
+  {
+    "source": "src/resources/action-icons/dark/back.png",
+    "target": "action-icons/dark/back.png"
+  },
+  {
+    "source": "src/resources/action-icons/dark/batch.png",
+    "target": "action-icons/dark/batch.png"
+  },
+  {
+    "source": "src/resources/action-icons/dark/check.png",
+    "target": "action-icons/dark/check.png"
+  },
+  {
+    "source": "src/resources/action-icons/dark/clear.png",
+    "target": "action-icons/dark/clear.png"
+  },
+  {
+    "source": "src/resources/action-icons/dark/close.png",
+    "target": "action-icons/dark/close.png"
+  },
+  {
+    "source": "src/resources/action-icons/dark/copy.png",
+    "target": "action-icons/dark/copy.png"
+  },
+  {
+    "source": "src/resources/action-icons/dark/down.png",
+    "target": "action-icons/dark/down.png"
+  },
+  {
+    "source": "src/resources/action-icons/dark/edit.png",
+    "target": "action-icons/dark/edit.png"
+  },
+  {
+    "source": "src/resources/action-icons/dark/empty.png",
+    "target": "action-icons/dark/empty.png"
+  },
+  {
+    "source": "src/resources/action-icons/dark/excerpt.png",
+    "target": "action-icons/dark/excerpt.png"
+  },
+  {
+    "source": "src/resources/action-icons/dark/expand.png",
+    "target": "action-icons/dark/expand.png"
+  },
+  {
+    "source": "src/resources/action-icons/dark/extension.png",
+    "target": "action-icons/dark/extension.png"
+  },
+  {
+    "source": "src/resources/action-icons/dark/extract.png",
+    "target": "action-icons/dark/extract.png"
+  },
+  {
+    "source": "src/resources/action-icons/dark/fold.png",
+    "target": "action-icons/dark/fold.png"
+  },
+  {
+    "source": "src/resources/action-icons/dark/html.png",
+    "target": "action-icons/dark/html.png"
+  },
+  {
+    "source": "src/resources/action-icons/dark/link.png",
+    "target": "action-icons/dark/link.png"
+  },
+  {
+    "source": "src/resources/action-icons/dark/manager.png",
+    "target": "action-icons/dark/manager.png"
+  },
+  {
+    "source": "src/resources/action-icons/dark/more.png",
+    "target": "action-icons/dark/more.png"
+  },
+  {
+    "source": "src/resources/action-icons/dark/multi.png",
+    "target": "action-icons/dark/multi.png"
+  },
+  {
+    "source": "src/resources/action-icons/dark/organize.png",
+    "target": "action-icons/dark/organize.png"
+  },
+  {
+    "source": "src/resources/action-icons/dark/select-all.png",
+    "target": "action-icons/dark/select-all.png"
+  },
+  {
+    "source": "src/resources/action-icons/dark/settings.png",
+    "target": "action-icons/dark/settings.png"
+  },
+  {
+    "source": "src/resources/action-icons/dark/title.png",
+    "target": "action-icons/dark/title.png"
+  },
+  {
+    "source": "src/resources/action-icons/dark/trash.png",
+    "target": "action-icons/dark/trash.png"
+  },
+  {
+    "source": "src/resources/action-icons/dark/undo.png",
+    "target": "action-icons/dark/undo.png"
+  },
+  {
+    "source": "src/resources/action-icons/dark/unlink.png",
+    "target": "action-icons/dark/unlink.png"
+  },
+  {
+    "source": "src/resources/action-icons/dark/up.png",
+    "target": "action-icons/dark/up.png"
+  },
+  {
+    "source": "src/resources/action-icons/dark/workflow.png",
+    "target": "action-icons/dark/workflow.png"
+  },
+  {
+    "source": "src/resources/action-icons/down.png",
+    "target": "action-icons/down.png"
+  },
+  {
+    "source": "src/resources/action-icons/edit.png",
+    "target": "action-icons/edit.png"
+  },
+  {
+    "source": "src/resources/action-icons/empty.png",
+    "target": "action-icons/empty.png"
+  },
+  {
+    "source": "src/resources/action-icons/excerpt.png",
+    "target": "action-icons/excerpt.png"
+  },
+  {
+    "source": "src/resources/action-icons/expand.png",
+    "target": "action-icons/expand.png"
+  },
+  {
+    "source": "src/resources/action-icons/extension.png",
+    "target": "action-icons/extension.png"
+  },
+  {
+    "source": "src/resources/action-icons/extract.png",
+    "target": "action-icons/extract.png"
+  },
+  {
+    "source": "src/resources/action-icons/fold.png",
+    "target": "action-icons/fold.png"
+  },
+  {
+    "source": "src/resources/action-icons/html.png",
+    "target": "action-icons/html.png"
+  },
+  {
+    "source": "src/resources/action-icons/link.png",
+    "target": "action-icons/link.png"
+  },
+  {
+    "source": "src/resources/action-icons/manager.png",
+    "target": "action-icons/manager.png"
+  },
+  {
+    "source": "src/resources/action-icons/more.png",
+    "target": "action-icons/more.png"
+  },
+  {
+    "source": "src/resources/action-icons/multi.png",
+    "target": "action-icons/multi.png"
+  },
+  {
+    "source": "src/resources/action-icons/organize.png",
+    "target": "action-icons/organize.png"
+  },
+  {
+    "source": "src/resources/action-icons/select-all.png",
+    "target": "action-icons/select-all.png"
+  },
+  {
+    "source": "src/resources/action-icons/settings.png",
+    "target": "action-icons/settings.png"
+  },
+  {
+    "source": "src/resources/action-icons/title.png",
+    "target": "action-icons/title.png"
+  },
+  {
+    "source": "src/resources/action-icons/trash.png",
+    "target": "action-icons/trash.png"
+  },
+  {
+    "source": "src/resources/action-icons/undo.png",
+    "target": "action-icons/undo.png"
+  },
+  {
+    "source": "src/resources/action-icons/unlink.png",
+    "target": "action-icons/unlink.png"
+  },
+  {
+    "source": "src/resources/action-icons/up.png",
+    "target": "action-icons/up.png"
+  },
+  {
+    "source": "src/resources/action-icons/workflow.png",
+    "target": "action-icons/workflow.png"
+  },
+  {
+    "source": "src/resources/comment-add.png",
+    "target": "comment-add.png"
+  },
+  {
+    "source": "src/resources/comment-manage.png",
+    "target": "comment-manage.png"
+  },
+  {
+    "source": "src/resources/icon.png",
+    "target": "icon.png"
+  },
+  {
+    "source": "src/main.js",
+    "target": "main.js"
+  },
+  {
+    "source": "src/mnaddon.json",
+    "target": "mnaddon.json"
+  },
+  {
+    "source": "src/update-fallback/mncommentmanager.json",
+    "target": "update-fallback/mncommentmanager.json"
+  },
+  {
+    "source": "src/update-fallback/mncommentmanager_changelog.json",
+    "target": "update-fallback/mncommentmanager_changelog.json"
+  },
+  {
+    "source": "src/web-dist/assets/app.css",
+    "target": "web-dist/assets/app.css"
+  },
+  {
+    "source": "src/web-dist/assets/app.js",
+    "target": "web-dist/assets/app.js"
+  },
+  {
+    "source": "src/web-dist/handwriting/index.html",
+    "target": "web-dist/handwriting/index.html"
+  },
+  {
+    "source": "src/web-dist/handwriting/open.js",
+    "target": "web-dist/handwriting/open.js"
+  },
+  {
+    "source": "src/web-dist/index.html",
+    "target": "web-dist/index.html"
+  },
+  {
+    "source": "src/web-dist/quick-assets/quick-comment.css",
+    "target": "web-dist/quick-assets/quick-comment.css"
+  },
+  {
+    "source": "src/web-dist/quick-assets/quick-comment.js",
+    "target": "web-dist/quick-assets/quick-comment.js"
+  },
+  {
+    "source": "src/web-dist/quick-comment.html",
+    "target": "web-dist/quick-comment.html"
+  }
+]

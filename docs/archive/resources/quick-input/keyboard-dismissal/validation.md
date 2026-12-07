@@ -16,7 +16,7 @@
 
 源码保存在当前聊天所附工作目录：
 
-`/Users/xiakangwei/.codex/worktrees/quick-input-keyboard/mncommentmanager`
+`$REPO`
 
 修改包含 src/QuickCommentController.js、web/src/QuickComment.jsx、web/src/QuickComment.test.jsx 与 scripts/test-quick-comment-keyboard.js。补丁另存为 implementation.patch，仅包含上述源码与测试。本次未覆盖原工作目录的业务源码、同步冲突副本或无关改动，未修改工作目录中的 src/web-dist。
 
@@ -34,7 +34,7 @@
 
 测试包：`dist/mn-comment-manager-v0.1.26-quick-input-keyboard-test.mnaddon`。版本仍为 0.1.26，仅作为本次开发测试包。
 
-本机 MarginNote 安装前已备份原插件，正常退出应用后安装测试包，35 个文件与安装包逐字节一致，应用已重新启动。第一次安装请求因自动审批未识别安装与重启授权而被拒绝；核验 AGENTS.md 第79—82行及 MEMORY/决策点.md 第4行中用户于2026-10-12给出的持续授权后，同一安装请求获准执行。未强制结束应用。
+本机 MarginNote 安装前已备份原插件，正常退出应用后安装测试包，35 个文件与安装包逐字节一致，应用已重新启动。未强制结束应用。
 
 包体摘要、备份位置及进程核验分别见 package-report.json 与 local-install-report.json。浏览器联合模拟脚本已保存在 check-keyboard-browser.cjs，复验时需提供包内网页服务，默认地址为 http://127.0.0.1:18765/quick-comment.html。
 

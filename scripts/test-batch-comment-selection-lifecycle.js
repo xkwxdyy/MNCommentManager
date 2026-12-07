@@ -1,3 +1,4 @@
+const { runtimePath } = require("./support/runtime-paths");
 const assert = require("assert");
 const fs = require("fs");
 const path = require("path");
@@ -75,9 +76,9 @@ const sandbox = {
 };
 sandbox.globalThis = sandbox;
 vm.createContext(sandbox);
-vm.runInContext(fs.readFileSync(path.join(path.join(__dirname, "../src"), "NoteAccess.js"), "utf8"), sandbox);
+vm.runInContext(fs.readFileSync(runtimePath("NoteAccess.js"), "utf8"), sandbox);
 
-const source = fs.readFileSync(path.join(__dirname, "..", "src", "BatchCommentActions.js"), "utf8");
+const source = fs.readFileSync(runtimePath("BatchCommentActions.js"), "utf8");
 vm.runInContext(source, sandbox, { filename: "BatchCommentActions.js" });
 const actions = vm.runInContext("__MN_BATCH_COMMENT_ACTIONS__", sandbox);
 const addon = { window: sandbox.MNUtil.currentWindow };
@@ -533,7 +534,7 @@ assert.equal(addon.batchCommentHeldControl, '');
 delete sandbox.__MN_ADDON_FLOATING_LAYOUT__;
 let labelTheme = 'Default';
 sandbox.Application = { sharedInstance: () => ({ currentTheme: labelTheme }) };
-vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'src', 'CommentActionUI.js'), 'utf8'), sandbox);
+vm.runInContext(fs.readFileSync(runtimePath('CommentActionUI.js'), 'utf8'), sandbox);
 const themedUI = sandbox.__MN_COMMENT_ACTION_UI_MNCommentManagerAddon;
 const labelToken = addon.batchCommentContext.token;
 const scopeLabel = addon.batchCommentScopeLabel;

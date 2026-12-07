@@ -1,6 +1,6 @@
 {
   "version": "0.1.27",
-  "package": "/Users/xiakangwei/.codex/worktrees/release-v0-1-27/mncommentmanager/mn-comment-manager-v0.1.27.mnaddon",
+  "package": "$REPO/mn-comment-manager-v0.1.27.mnaddon",
   "sha256": "936ec0439161688406ce5bdd20632f0c46c31261789ca71352451b2e8e704887",
   "size": 660719,
   "files": 36,

@@ -1,6 +1,7 @@
+const { runtimePath } = require("./support/runtime-paths");
 const assert=require('assert'),fs=require('fs'),path=require('path'),vm=require('vm');
 const {JSDOM}=require('jsdom'),{marked}=require('marked');
-const ctx=vm.createContext({});vm.runInContext(fs.readFileSync(process.env.MNCM_HTML_SOURCE||path.join(__dirname,'../src/CommentHtmlConversion.js'),'utf8'),ctx);
+const ctx=vm.createContext({});vm.runInContext(fs.readFileSync(process.env.MNCM_HTML_SOURCE||runtimePath("CommentHtmlConversion.js"),'utf8'),ctx);
 const convert=ctx.__MN_COMMENT_HTML__.convert;
 marked.setOptions({mangle:false,headerIds:false});
 function semantic(html){

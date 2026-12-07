@@ -1,3 +1,4 @@
+const { runtimePath } = require("./support/runtime-paths");
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -25,7 +26,7 @@ function fixture(methodCells = true) {
     UIFont: { boldSystemFontOfSize: n => n, systemFontOfSize: n => n },
     MNUtil: { studyView: host, hexColorAlpha: v => v, getImage: file => ({ file }), getPopoverAndPresent: (...args) => { fallback.push(args); return { fallback: true }; } }
   });
-  vm.runInContext(fs.readFileSync(path.join(runtime, 'CommentActionUI.js'), 'utf8'), c);
+  vm.runInContext(fs.readFileSync(runtimePath('CommentActionUI.js', runtime), 'utf8'), c);
   return { ui: c.__MN_COMMENT_ACTION_UI_MNCommentManagerAddon, c, allocated, nativeCalls, fallback, host, View };
 }
 const cases = [];
@@ -90,7 +91,7 @@ test('selected icon state remains semantic and all shipped images are valid PNG 
   const f = fixture(), button = new f.View(); f.ui.icon({ mainPath: runtime }, button, 'multi', '结束多选', true);
   assert.equal(button.accessibilityLabel, '结束多选'); assert.equal(button.accessibilityValue, '已开启'); assert.equal(button.backgroundColor, '#edf3ff');
   for (const name of ['manager', 'add', 'organize', 'batch', 'down', 'edit', 'multi', 'empty', 'select-all', 'clear', 'copy', 'extract', 'fold', 'expand']) {
-    const data = fs.readFileSync(path.join(runtime, 'action-icons', name + '.png')); assert.equal(data.subarray(1, 4).toString(), 'PNG'); assert.equal(data.readUInt32BE(16), 72); assert.equal(data.readUInt32BE(20), 72);
+    const data = fs.readFileSync(runtimePath('action-icons/' + name + '.png', runtime)); assert.equal(data.subarray(1, 4).toString(), 'PNG'); assert.equal(data.readUInt32BE(16), 72); assert.equal(data.readUInt32BE(20), 72);
   }
 });
 test('immersive capsule bounds constrain popup height and near-edge presentation direction', () => {

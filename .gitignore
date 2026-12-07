@@ -20,7 +20,8 @@ web/src/generated/
 !/.codex/skills/github-issue-tracker/
 !/.codex/skills/github-issue-tracker/SKILL.md
 
-docs/
+/docs/*
+!/docs/guides/
 images/
 patches/
 reviews/
@@ -28,6 +29,8 @@ reviews/
 .tmp/
 
 # Local release and native-device evidence
+/MEMORY/
+/.oil-ui/
 /Archive/
 /artifacts/
 /Resources/document-popup-close/candidate/

@@ -1452,7 +1452,7 @@ curl -s -X POST "$BASE/bundles/{bundleId}/focus" -H "$AUTH"
   - 先查 writing/capabilities 的 `pencilCommit`。这个入口只接焦点根画布，显式绑卡分支不开放；文档使用下述独立入口。
   - `POST /writing/pencil-commit` 必须给 `{windowId,expectedTopicId,surfaceId,requestId,target:{topicid,noteid,layerId},confirm:true}`。
     window/surface 来自实时观察；target 必须明确匹配当前焦点存储身份与层，默认层传 `""`。不推断活动窗口、题目或层。
-    只有用户明确授权保存该自编夹具/作答范围后才提交，不能为了查状态顺手保存现有用户资料。
+    仅在当前操作权限涵盖该自编夹具和作答范围时提交，不能为了查状态顺手保存现有用户资料。
   - 返回 202 `state:pending`；用 `POST /writing/pencil-result` `{windowId,expectedTopicId,requestId}` 查询同一操作。
     requestId 用 UUID；相同 ID 相同请求只回原结果，不再次执行；不同目标复用 ID 报冲突。丢响应不换新 ID 重试。
     每窗口只准一笔未完成操作，历史至多 256 笔、不驱逐旧 ID；重启后记录消失，404 不是“没保存过”，需独立回读。

@@ -44,7 +44,7 @@
 
 安装包内浏览器回归随后通过，覆盖桌面、手机、平板、低高度、深浅主题与减少动态效果，检查输入、关闭后草稿恢复和模拟提交；页面未报告脚本错误。结果见 [installed-package-browser/report.json](installed-package-browser/report.json)。
 
-临时浏览器测试服务已停止。本次安装和测试结果已同步到 [Issue #71](https://github.com/xkwxdyy/MNCommentManager/issues/71#issuecomment-6143244491)。首次外部同步被自动审批拒绝；核验用户明确的同范围Bug跟踪授权后，复核通过并完成同步。
+临时浏览器测试服务已停止。本次安装和测试结果已同步到 [Issue #71](https://github.com/xkwxdyy/MNCommentManager/issues/71#issuecomment-6143244491)。
 
 ## 宿主开发者说明补充
 

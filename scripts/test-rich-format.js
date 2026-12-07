@@ -1,6 +1,7 @@
+const { runtimePath } = require("./support/runtime-paths");
 const vm = require('node:vm'),fs = require('node:fs'),assert = require('node:assert/strict'),path = require('node:path');
 const runtime = path.resolve(process.argv[2] || path.join(__dirname, '../src'));
-const ctx = vm.createContext({ console });vm.runInContext(fs.readFileSync(path.join(runtime, 'CommentRichFormat.js'),'utf8'),ctx);
+const ctx = vm.createContext({ console });vm.runInContext(fs.readFileSync(runtimePath('CommentRichFormat.js', runtime),'utf8'),ctx);
 const read = text => JSON.parse(JSON.stringify(ctx.__MN_COMMENT_RICH_FORMAT__.read(text)));
 const header = String.raw`{\rtf1\ansi\ansicpg936\cocoartf2870
 {\fonttbl\f0\fnil\fcharset134 PingFangSC-Regular;}

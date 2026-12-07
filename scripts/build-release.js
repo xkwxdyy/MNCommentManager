@@ -3,18 +3,7 @@ const path = require("path");
 const os = require("os");
 const { execFileSync } = require("child_process");
 const CleanCSS = require("clean-css");
-
-function getAllFiles(dir, files = []) {
-  fs.readdirSync(dir).forEach((file) => {
-    const name = path.join(dir, file);
-    if (fs.statSync(name).isDirectory()) {
-      getAllFiles(name, files);
-    } else {
-      files.push(name);
-    }
-  });
-  return files;
-}
+const { assertReleaseDevConfig, copyPayload, payloadFiles, runtimePath } = require("./support/runtime-paths");
 
 function getLocalBin(rootDir, name) {
   const binDir = path.join(rootDir, "node_modules", ".bin");
@@ -38,9 +27,9 @@ function minifyCssFile(filePath) {
   fs.writeFileSync(filePath, result.styles);
 }
 
-function minifyFiles(distDir) {
+function minifyFiles(files) {
   const rootDir = path.join(__dirname, "..");
-  const jsFiles = getAllFiles(distDir).filter((f) => f.endsWith(".js"));
+  const jsFiles = files.filter((f) => f.endsWith(".js"));
   jsFiles.forEach((file) => {
     runLocalBin(rootDir, "terser", [
       file,
@@ -51,7 +40,7 @@ function minifyFiles(distDir) {
     ]);
   });
 
-  const htmlFiles = getAllFiles(distDir).filter((f) => f.endsWith(".html"));
+  const htmlFiles = files.filter((f) => f.endsWith(".html"));
   htmlFiles.forEach((file) => {
     runLocalBin(rootDir, "html-minifier-terser", [
       file,
@@ -66,7 +55,7 @@ function minifyFiles(distDir) {
     ]);
   });
 
-  const cssFiles = getAllFiles(distDir).filter((f) => f.endsWith(".css"));
+  const cssFiles = files.filter((f) => f.endsWith(".css"));
   cssFiles.forEach((file) => {
     minifyCssFile(file);
   });
@@ -112,12 +101,13 @@ function build() {
     throw new Error("package.json缺少有效name，无法生成发布文件名");
   }
   const addonName = pkg.name.trim().replace(/^@/, "").replace(/\//g, "-");
-  const srcDir = path.join(rootDir, "src");
   const outputName = `${addonName}-v${pkg.version}.mnaddon`;
   const outputPath = path.join(rootDir, outputName);
   const stagedOutput = `${outputPath}.${process.pid}.new`;
 
   assertNoVendoredMNUtils(rootDir);
+  payloadFiles(path.join(rootDir, "src"));
+  assertReleaseDevConfig(runtimePath("WebDevServerConfig.js"));
   // CI verifies an independent copy of the exact minified archive input.
   // Ordinary builds keep all generated payload files in the temporary tree.
   let exportedPayload = null;
@@ -139,11 +129,10 @@ function build() {
   const distDir = path.join(temporary, "payload");
   try {
     execFileSync(process.execPath, [path.join(__dirname, 'sync-rich-markdown.mjs')], { stdio: 'inherit' });
-    fs.cpSync(srcDir, distDir, { recursive: true,
-      filter: source => source !== path.join(srcDir, "web-dist"),
-    });
-    buildWebAssets(rootDir, path.join(distDir, "web-dist"));
-    minifyFiles(distDir);
+    buildWebAssets(rootDir, path.join(temporary, "src", "web-dist"));
+    copyPayload(distDir, { generatedRoot: temporary });
+    minifyFiles(payloadFiles(distDir));
+    assertReleaseDevConfig(path.join(distDir, "WebDevServerConfig.js"));
     if (exportedPayload) fs.cpSync(distDir, exportedPayload, { recursive: true });
     const archive = path.join(temporary, "package.zip");
     execFileSync("zip", ["-r", "-q", archive, "."], { cwd: distDir });

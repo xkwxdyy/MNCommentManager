@@ -4,7 +4,7 @@
 
 ## 验收范围与方法
 
-验收使用已获授权的独立学习集“CM 撤销重做回归 2026-10-18”，标识为 136A68FE-7EF5-4DD0-90FE-1DFD5FE0F372。用户确认其他宿主操作已暂停后，补验使用专用卡片“CM 网页连续验收”。原卡片标识为 0FDB0D43-46F6-4812-9DBD-4009714CE109，替代卡片标识为 BB248C15-504D-417B-8A7D-BFF248EF23D8。
+验收使用独立学习集“CM 撤销重做回归 2026-10-18”，标识为 [标识已脱敏]。用户确认其他宿主操作已暂停后，补验使用专用卡片“CM 网页连续验收”。原卡片标识为 [标识已脱敏]，替代卡片标识为 [标识已脱敏]。
 
 临时模块只准备父卡片、摘录与评论，通过正式 openCardEditor 协议固定编辑目标，并只读观察页面、会话目标与测试剪贴板文本。转换、编辑、保存、复制和刷新均由 CUA 实际点击生产页面按钮发起，文本通过实际键盘输入。撤销与重做由宿主工具栏按钮发起。临时模块没有代替按钮调用业务命令或 UndoManager。
 
@@ -36,6 +36,6 @@
 
 临时模块已经移除。最终恢复 [本轮验收前普通包](ui-acceptance/web-click-resume2-base.mnaddon)，全部 38 个安装文件与该包逐字节一致，MarginNote 已正常退出并重新启动。包摘要、备份及安装核对见 [最终恢复回执](web-click-resume-final-restore-report.json)。历史诊断包仅供复核，不作为交付包安装。
 
-实际编辑保存后，Bridge 独立回读确认文本写入原卡片，见 [恢复安装前评论回读](web-click-resume-before-restore-comments.json)。重启后的持久化核对见 [最终评论回读](web-click-resume-persisted-comments.json)。测试集与卡片按授权保留。
+实际编辑保存后，Bridge 独立回读确认文本写入原卡片，见 [恢复安装前评论回读](web-click-resume-before-restore-comments.json)。重启后的持久化核对见 [最终评论回读](web-click-resume-persisted-comments.json)。测试集与卡片保留。
 
 本轮未修改业务源码，未提交、推送或发布。上述结论适用于本机 MarginNote 的本次实际按钮流程；其他转换动作、多窗口、输入法及 iPad/iPhone 仍待验收，Issue #77 保持开放。前轮“网页按钮整组验收未完成”的状态由本轮结果替代。

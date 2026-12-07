@@ -18,7 +18,7 @@ src/web-dist/quick-assets/quick-comment.css        6.31 kB │ gzip:  1.93 kB
 src/web-dist/quick-assets/quick-comment.iife.js  212.96 kB │ gzip: 67.49 kB
 
 ✓ built in 77ms
-Web build successful: /Users/xiakangwei/.codex/worktrees/release-v0-1-28/mncommentmanager/src/web-dist/index.html
+Web build successful: $REPO/src/web-dist/index.html
 Build successful: mn-comment-manager-v0.1.28.mnaddon
 npm notice
 npm notice New minor version of npm available! 11.5.1 -> 11.21.1

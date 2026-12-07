@@ -24,7 +24,7 @@
 
 ## 真实原生验收
 
-用户明确授权新建并保留独立测试学习集“CM 撤销重做回归 2026-10-18”，标识为 136A68FE-7EF5-4DD0-90FE-1DFD5FE0F372。测试仅创建和操作该集中的测试卡片，创建回执见 [live-test-study-set.json](live-test-study-set.json)。本机 Bridge 使用运行时 0.92 契约，未改动已有学习集内容。
+本轮新建并保留独立测试学习集“CM 撤销重做回归 2026-10-18”，标识为 [标识已脱敏]。测试仅创建和操作该集中的测试卡片，创建回执见 [live-test-study-set.json](live-test-study-set.json)。本机 Bridge 使用运行时 0.92 契约，未改动已有学习集内容。
 
 界面坐标操作返回 noWindowsAvailable，实际验收改用临时插件测试模块。模块只在指定测试集处于活动状态时执行，调用真实生产命令、原生数据库、UndoManager 和剪贴板接口。模块使用独立测试会话，未通过网页按钮发起这些原生请求。剪贴板在测试前保存全部 items，结束后恢复；测试模块和临时导入仅存在于验收包，未加入源码入口。
 
@@ -34,11 +34,11 @@
 - 撤销转换后刷新至原卡片并复制；重做转换后刷新至替代卡片并复制。
 - 连续重复上述历史切换，再撤销转换并编辑恢复后的原卡片，复制结果与文本一致。
 
-全部原生断言通过，报告 completed 为 true。完整结果见 [native-history-result.json](native-history-result.json)，验收脚本见 [NativeHistoryProbe.js](NativeHistoryProbe.js)。源卡片为 4826A309-E461-447F-8ABE-17B8B8CBDFA2，替代卡片为 42A93BF5-D172-4CD9-98C3-95C68622DC1D。
+全部原生断言通过，报告 completed 为 true。完整结果见 [native-history-result.json](native-history-result.json)，验收脚本见 [NativeHistoryProbe.js](NativeHistoryProbe.js)。源卡片为 [标识已脱敏]，替代卡片为 [标识已脱敏]。
 
-随后使用真实原生面板控制器重新执行相同流程，补验会话对象经原生属性保存后的行为。该轮 nativeController 和 completed 均为 true，全部断言通过，见 [native-controller-history-result.json](native-controller-history-result.json)。该轮源卡片为 8DF2F21E-03B2-42EF-9B63-FA5C3DA0D275，替代卡片为 D69472AB-E3F6-451D-AB7C-10777300DE33。该证据覆盖原生控制器属性保存，仍不等同于网页按钮的实际点击验收。
+随后使用真实原生面板控制器重新执行相同流程，补验会话对象经原生属性保存后的行为。该轮 nativeController 和 completed 均为 true，全部断言通过，见 [native-controller-history-result.json](native-controller-history-result.json)。该轮源卡片为 [标识已脱敏]，替代卡片为 [标识已脱敏]。该证据覆盖原生控制器属性保存，仍不等同于网页按钮的实际点击验收。
 
-恢复普通修复包并重启后，通过 Bridge 再次独立回读，确认原卡片上的 native branch edit 和 native keep comment 均保留。见 [评论回读](native-history-persisted-comments.json)及[最终测试树](native-history-final-tree.json)。测试学习集和卡片按授权保留。
+恢复普通修复包并重启后，通过 Bridge 再次独立回读，确认原卡片上的 native branch edit 和 native keep comment 均保留。见 [评论回读](native-history-persisted-comments.json)及[最终测试树](native-history-final-tree.json)。测试学习集和卡片保留。
 
 真实原生控制器补验结束并再次恢复普通修复包后，也已独立回读该轮测试卡片，确认编辑文本跨重启保留，见 [原生控制器测试评论回读](native-controller-persisted-comments.json)。
 

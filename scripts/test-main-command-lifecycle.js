@@ -1,3 +1,4 @@
+const { runtimePath } = require("./support/runtime-paths");
 const assert = require("assert");
 const fs = require("fs");
 const path = require("path");
@@ -83,7 +84,7 @@ const wholeCloseMarker = 'window.__MNCommentManagerNativePanelClosed = ';
 const wholeCloseStart = app.indexOf(wholeCloseMarker);
 const wholeCloseOpen = app.indexOf('{', app.indexOf('=>', wholeCloseStart));
 const wholeCloseReceiverSource = wholeCloseStart < 0 ? '' : app.slice(wholeCloseStart, matchingBrace(app, wholeCloseOpen) + 2);
-const panelSource = fs.readFileSync(path.join(root, 'src/WebPanelController.js'), 'utf8');
+const panelSource = fs.readFileSync(runtimePath("WebPanelController.js"), 'utf8');
 const wholeCloseScriptMatch = panelSource.match(/if \(controller\.webView\) evaluateScript\(controller\.webView, ("window\.__MNCommentManagerRequestedView=.*")\);/);
 assert(wholeCloseScriptMatch, 'the actual whole-native-close script must be discoverable');
 const wholeCloseScript = JSON.parse(wholeCloseScriptMatch[1]);
@@ -133,7 +134,7 @@ function makeRunContext(send) {
     const addon = { mncmWorkflowManagerModalOpen: true, mncmWorkflowPanelOwnsEntries: true };
     let syncs = 0;
     const native = vm.createContext({ __MN_WEB_API_MNCommentManagerAddon: { syncCurrentNote() { syncs++; } } });
-    vm.runInContext(fs.readFileSync(path.join(root, 'src/WebBridgeCommands.js'), 'utf8'), native);
+    vm.runInContext(fs.readFileSync(runtimePath("WebBridgeCommands.js"), 'utf8'), native);
     const { context, states } = makeBatchOverlayContext(async command => {
       if (command === failedCommand) throw new Error('读取失败');
       if (command === 'workflowManagerClosed') return native.__MN_WEB_BRIDGE_COMMANDS_MNCommentManagerAddon.commands.workflowManagerClosed({ addon, controller: { addon } });

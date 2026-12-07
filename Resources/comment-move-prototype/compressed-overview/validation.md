@@ -1,6 +1,6 @@
 # 快速移动压缩列表原型
 
-日期：2026-10-19。状态：独立原型已生成；用户随后明确授权接入，原生实现和测试包见[接入记录](../../comment-move-integration/compressed-overview/validation.md)。下文保留原型阶段的验证结果。
+日期：2026-10-19。状态：独立原型已生成；后续已完成原生接入，实现和测试包见[接入记录](../../comment-move-integration/compressed-overview/validation.md)。下文保留原型阶段的验证结果。
 
 ## 交互与产物
 

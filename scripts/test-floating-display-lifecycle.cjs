@@ -1,5 +1,6 @@
 // Cross-addon workspace regression. Native rendering and notification delivery are simulated.
 // Installed Toolbar/ChatAI comparisons are opt-in through MN_FLOATING_COMPARE_INSTALLED_REFERENCES=1.
+const { runtimePath } = require("./support/runtime-paths");
 const fs = require('fs'), path = require('path'), vm = require('vm'), assert = require('assert');
 const root = path.resolve(__dirname, '..'), out = path.join(root, 'Resources/dynamic-button-stability'), workspace = path.dirname(root);
 const installed = path.join(require('os').homedir(), 'Library/Containers/QReader.MarginStudy.easy/Data/Library/MarginNote Extensions');
@@ -163,7 +164,7 @@ async function rapid() {
 }
 
 function geometry() {
-  const ctx=vm.createContext({});vm.runInContext(read(path.join(root,'src/FloatingControlLayout.js')),ctx);
+  const ctx=vm.createContext({});vm.runInContext(read(runtimePath("FloatingControlLayout.js")),ctx);
   const layout=ctx.__MN_ADDON_FLOATING_LAYOUT__;
   function host(){return {bounds:{x:0,y:0,width:800,height:600},subviews:[]};}
   function add(parent,frame,extra={}){const v=Object.assign({frame,bounds:{x:0,y:0,width:frame.width,height:frame.height},subviews:[],superview:parent,hidden:false,alpha:1,layer:{opacity:1},userInteractionEnabled:true,className:'UIView'},extra);parent.subviews.push(v);return v;}

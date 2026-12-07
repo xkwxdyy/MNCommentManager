@@ -1,3 +1,4 @@
+const { runtimePath } = require("./support/runtime-paths");
 const assert = require('node:assert/strict');
 const test = require('node:test');
 const fs = require('node:fs');
@@ -29,7 +30,7 @@ function setup(sourceRows = [link(oldId)], oldRows = [link(sourceId)], newRows =
   const ctx = vm.createContext({ MNUtil: util, console: { log() {} }, __MN_UNDO_GROUPING_MNCommentManagerAddon: undo,
     __MN_NOTE_ACCESS_MNCommentManagerAddon: { byId: id => notes.get(id), parentId: () => '' } });
   for (const name of ['CommentModuleRules', 'CommentFoldState', 'CommentData', 'RichCommentLifecycle', 'CommentMutations', 'WebBridgeCommands']) {
-    vm.runInContext(fs.readFileSync(path.join(runtime, name + '.js'), 'utf8'), ctx);
+    vm.runInContext(fs.readFileSync(runtimePath(name + '.js', runtime), 'utf8'), ctx);
   }
   const data = ctx.__MN_COMMENT_DATA__;
   const snapshot = () => data.getNoteSnapshot(source);

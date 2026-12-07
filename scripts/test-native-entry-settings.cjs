@@ -1,12 +1,13 @@
+const { runtimePath } = require("./support/runtime-paths");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 
 const stage = path.resolve(process.argv[2] || path.join(__dirname, ".."));
-const isStage = fs.existsSync(path.join(stage, "src/CommentActionSettings.js"));
+const isStage = fs.existsSync(runtimePath("CommentActionSettings.js", path.join(stage, "src")));
 const runtime = isStage ? path.join(stage, "src") : stage;
-const source = fs.readFileSync(path.join(runtime, "CommentActionSettings.js"), "utf8");
+const source = fs.readFileSync(runtimePath("CommentActionSettings.js", runtime), "utf8");
 const store = new Map();
 const writes = [];
 const defaults = {
@@ -62,7 +63,7 @@ assert.deepEqual(store, beforeInvalid, "order validation must run before writing
 settings.updateSettings({ autoHideNativeDuplicates: true });
 assert.deepEqual(plain(load().getSettings()), { ...saved, autoHideNativeDuplicates: true }, "changing auto-hide must not alter the persistent display/action settings");
 
-const bridge = fs.readFileSync(path.join(runtime, "WebBridgeCommands.js"), "utf8");
+const bridge = fs.readFileSync(runtimePath("WebBridgeCommands.js", runtime), "utf8");
 if (isStage) assert.match(bridge, /else if \(\["enableDynamicSingleCardButton", "autoHideNativeDuplicates",[\s\S]*?__MN_DYNAMIC_COMMENT_ACTIONS__\.refreshButtons\(context\.addon\)/);
 const calls = [];
 const addon = { window: {} };
