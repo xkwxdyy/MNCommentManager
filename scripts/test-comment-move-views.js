@@ -1,3 +1,4 @@
+const { runtimePath } = require("./support/runtime-paths");
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -30,7 +31,7 @@ function setup(options = {}) {
     },
   };
   vm.createContext(context);
-  vm.runInContext(fs.readFileSync(path.join(runtime, 'CommentMoveViews.js'), 'utf8'), context);
+  vm.runInContext(fs.readFileSync(runtimePath('CommentMoveViews.js', runtime), 'utf8'), context);
   const helper = context.__MN_COMMENT_MOVE_VIEWS_MNCommentManagerAddon;
   const state = {
     panelToken: 'session-one', host: new View({ x: 0, y: 0, width: 600, height: 600 }),

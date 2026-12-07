@@ -8,8 +8,6 @@ const ROOT_MD_ALLOWLIST = new Set([
   'AGENTS.md',
   'CLAUDE.md',
   'README.md',
-  'README.native-card-menu.md',
-  'README.workflow-parameters.md',
   'DESIGN.md',
   'CHANGELOG.md',
 ]);
@@ -28,8 +26,6 @@ function collectActiveDocs(repoRoot) {
   for (const name of [
     'AGENTS.md',
     'README.md',
-    'README.native-card-menu.md',
-    'README.workflow-parameters.md',
     'DESIGN.md',
   ]) {
     const p = path.join(repoRoot, name);

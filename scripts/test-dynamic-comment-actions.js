@@ -1,6 +1,6 @@
+const { runtimePath } = require("./support/runtime-paths");
 const assert = require("assert");
 const fs = require("fs");
-const path = require("path");
 const vm = require("vm");
 
 const timers = [];
@@ -80,14 +80,14 @@ Object.defineProperty(context.MNUtil, "notebookController", { get() {
 } });
 context.globalThis = context;
 vm.createContext(context);
-vm.runInContext(fs.readFileSync(path.join(path.join(__dirname, "../src"), "NoteAccess.js"), "utf8"), context);
-vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "src", "CommentWorkflowStore.js"), "utf8"), context);
+vm.runInContext(fs.readFileSync(runtimePath("NoteAccess.js"), "utf8"), context);
+vm.runInContext(fs.readFileSync(runtimePath("CommentWorkflowStore.js"), "utf8"), context);
 const templates = context.__MN_COMMENT_WORKFLOW_STORE__.templates();
 context.__MN_COMMENT_WORKFLOW_STORE__.list = () => templates;
 context.__MN_COMMENT_WORKFLOW_REGISTRY__ = { getCatalog: () => [], getPresets: () => [], getAction: (id) => ({ id }) };
-vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "src", "CommentWorkflowMenu.js"), "utf8"), context);
-for (const module of ['NativeEntryPolicy', 'NativeMenuVisibility', 'NativeSceneEntries', 'NativeCardMenuActions']) vm.runInContext(fs.readFileSync(path.join(path.join(__dirname, "..", "src"), module + ".js"), "utf8"), context);
-vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "src", "DynamicCommentActions.js"), "utf8"), context);
+vm.runInContext(fs.readFileSync(runtimePath("CommentWorkflowMenu.js"), "utf8"), context);
+for (const module of ['NativeEntryPolicy', 'NativeMenuVisibility', 'NativeSceneEntries', 'NativeCardMenuActions']) vm.runInContext(fs.readFileSync(runtimePath(module + ".js"), "utf8"), context);
+vm.runInContext(fs.readFileSync(runtimePath("DynamicCommentActions.js"), "utf8"), context);
 
 (async function run() {
 const actions = context.__MN_DYNAMIC_COMMENT_ACTIONS__;

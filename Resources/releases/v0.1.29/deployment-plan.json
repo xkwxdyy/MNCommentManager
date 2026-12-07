@@ -1,25 +1,25 @@
 {
-  "stage": "/tmp/mncm-v0.1.29-publish-86abkxrw",
-  "backup": "/var/www/mnpinner-update/backups/mncommentmanager-before-v0.1.29-20261019-155344",
+  "stage": "$DEPLOY_STAGING",
+  "backup": "$SERVER_BACKUP_DIR",
   "backups": [
     {
-      "path": "/var/www/mnpinner-update/mncommentmanager_changelog.json",
-      "backup": "/var/www/mnpinner-update/backups/mncommentmanager-before-v0.1.29-20261019-155344/0-mncommentmanager_changelog.json",
+      "path": "$PRIMARY_UPDATE_ROOT/mncommentmanager_changelog.json",
+      "backup": "$SERVER_BACKUP_DIR/0-mncommentmanager_changelog.json",
       "sha256": "2614b5c579aa01c37772a1c0d2d4107c1d262d07e385d4033033de8fec7510bb"
     },
     {
-      "path": "/var/www/mnpinner-update/mncommentmanager.json",
-      "backup": "/var/www/mnpinner-update/backups/mncommentmanager-before-v0.1.29-20261019-155344/0-mncommentmanager.json",
+      "path": "$PRIMARY_UPDATE_ROOT/mncommentmanager.json",
+      "backup": "$SERVER_BACKUP_DIR/0-mncommentmanager.json",
       "sha256": "26dc027c3554446dc2b2df44c660b587350dfebb2f95f5fceecf80c00b0e9328"
     },
     {
-      "path": "/var/www/html/update/mncommentmanager_changelog.json",
-      "backup": "/var/www/mnpinner-update/backups/mncommentmanager-before-v0.1.29-20261019-155344/1-mncommentmanager_changelog.json",
+      "path": "$COMPAT_UPDATE_ROOT/mncommentmanager_changelog.json",
+      "backup": "$SERVER_BACKUP_DIR/1-mncommentmanager_changelog.json",
       "sha256": "2614b5c579aa01c37772a1c0d2d4107c1d262d07e385d4033033de8fec7510bb"
     },
     {
-      "path": "/var/www/html/update/mncommentmanager.json",
-      "backup": "/var/www/mnpinner-update/backups/mncommentmanager-before-v0.1.29-20261019-155344/1-mncommentmanager.json",
+      "path": "$COMPAT_UPDATE_ROOT/mncommentmanager.json",
+      "backup": "$SERVER_BACKUP_DIR/1-mncommentmanager.json",
       "sha256": "26dc027c3554446dc2b2df44c660b587350dfebb2f95f5fceecf80c00b0e9328"
     }
   ],
@@ -28,8 +28,8 @@
     "mncommentmanager.json"
   ],
   "dirs": [
-    "/var/www/mnpinner-update",
-    "/var/www/html/update"
+    "$PRIMARY_UPDATE_ROOT",
+    "$COMPAT_UPDATE_ROOT"
   ],
   "expected": {
     "0-mncommentmanager_changelog.json": "2614b5c579aa01c37772a1c0d2d4107c1d262d07e385d4033033de8fec7510bb",

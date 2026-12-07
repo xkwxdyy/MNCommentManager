@@ -52,4 +52,4 @@ python3 Resources/ipad-dynamic-buttons/package-diagnostic.py
 
 本次尚未确认设备根因，未实施推测性修复，Issue 保持开放。
 
-调查评论首次被自动审批拒绝；用户随后明确授权发布该具体草稿。评论已发布并核对[GitHub 回执](https://github.com/xkwxdyy/MNCommentManager/issues/67#issuecomment-6249192321)，未上传附件、未关闭 Issue。
+调查评论已发布并核对[GitHub 回执](https://github.com/xkwxdyy/MNCommentManager/issues/67#issuecomment-6249192321)，未上传附件、未关闭 Issue。

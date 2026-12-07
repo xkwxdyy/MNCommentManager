@@ -1,3 +1,4 @@
+const { runtimePath } = require("./support/runtime-paths");
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -21,7 +22,7 @@ function fixture() {
   }, MNComment: { new(row, index) { detailed.push(index); return { detail: row }; } },
   __MN_NOTE_ACCESS_MNCommentManagerAddon: { byId: () => note, parentId: () => 'parent' } });
   for (const name of ['CommentModuleRules', 'CommentFoldState', 'CommentData', 'CommentMutations', 'WebBridgeCommands']) {
-    vm.runInContext(fs.readFileSync(path.join(runtime, name + '.js'), 'utf8'), ctx);
+    vm.runInContext(fs.readFileSync(runtimePath(name + '.js', runtime), 'utf8'), ctx);
   }
   const rules = ctx.__MN_COMMENT_MODULE_RULES__;
   const commands = ctx.__MN_WEB_BRIDGE_COMMANDS_MNCommentManagerAddon.commands;

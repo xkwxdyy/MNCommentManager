@@ -1,6 +1,6 @@
+const { runtimePath } = require("./support/runtime-paths");
 const assert = require("assert");
 const fs = require("fs");
-const path = require("path");
 const vm = require("vm");
 
 const presentations = [];
@@ -40,9 +40,9 @@ const context = {
   },
 };
 vm.createContext(context);
-vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "src", "CommentWorkflowMenu.js"), "utf8"), context);
-for (const module of ['NativeEntryPolicy', 'NativeMenuVisibility', 'NativeSceneEntries', 'NativeCardMenuActions']) vm.runInContext(fs.readFileSync(path.join(path.join(__dirname, "..", "src"), module + ".js"), "utf8"), context);
-vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "src", "DynamicCommentActions.js"), "utf8"), context);
+vm.runInContext(fs.readFileSync(runtimePath("CommentWorkflowMenu.js"), "utf8"), context);
+for (const module of ['NativeEntryPolicy', 'NativeMenuVisibility', 'NativeSceneEntries', 'NativeCardMenuActions']) vm.runInContext(fs.readFileSync(runtimePath(module + ".js"), "utf8"), context);
+vm.runInContext(fs.readFileSync(runtimePath("DynamicCommentActions.js"), "utf8"), context);
 
  (async () => {
 const addon = {

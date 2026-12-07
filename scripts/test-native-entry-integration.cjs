@@ -1,14 +1,16 @@
 // Exercise real staged floating controls; synthetic coverage is not host evidence.
+const { runtimePath } = require("./support/runtime-paths");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 
 const stage = path.resolve(process.argv[2] || path.join(__dirname, ".."));
-const runtime = fs.existsSync(path.join(stage, "src/NativeEntryPolicy.js")) ? path.join(stage, "src") : stage;
+const source = path.join(stage, "src");
+const runtime = fs.existsSync(runtimePath("NativeEntryPolicy.js", source)) ? source : stage;
 const fixtureRoot = fs.existsSync(path.join(stage, "scripts/test-comment-move-integration.js")) ? stage : path.resolve(__dirname, "..");
 process.env.MNCM_RUNTIME_DIR = runtime;
 process.env.MNCM_QUICK_ACTION_FIXTURE_ONLY = "1";
-assert.ok(fs.existsSync(path.join(runtime, "NativeEntryPolicy.js")), "an isolated adaptive package stage or extracted package is required");
+assert.ok(fs.existsSync(runtimePath("NativeEntryPolicy.js", runtime)), "an isolated adaptive package stage or extracted package is required");
 
 const { setup } = require(path.join(fixtureRoot, "scripts/test-comment-move-integration.js"));
 

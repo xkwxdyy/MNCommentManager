@@ -1,3 +1,4 @@
+const { runtimePath } = require("./support/runtime-paths");
 const assert = require("assert");
 const fs = require("fs");
 const path = require("path");
@@ -7,7 +8,7 @@ const rootDir = path.join(__dirname, "..");
 const bridgeSource = fs
   .readFileSync(path.join(rootDir, "web/src/lib/mnBridge.js"), "utf8")
   .replace(/export default MNBridge;\s*$/, "globalThis.__MNBridgeForTest = MNBridge;");
-const commandSource = fs.readFileSync(path.join(rootDir, "src/WebBridgeCommands.js"), "utf8");
+const commandSource = fs.readFileSync(runtimePath("WebBridgeCommands.js"), "utf8");
 
 function createHarness(options = {}) {
   const timers = [];

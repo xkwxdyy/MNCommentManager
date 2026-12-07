@@ -1,7 +1,7 @@
 {
   "version": "0.1.28",
   "baseline": "45f35edb84663f3b01584fdfefd8c4840a43eae8",
-  "source": "/Users/xiakangwei/Nutstore/Github/repository/07-marginnote-and-knowledge/MN-Addon/MNAddon-develop/mncommentmanager",
+  "source": "$REPO",
   "copiedFiles": [
     "Resources/excerpt-move/__pycache__/install-confirmation-package.cpython-310.pyc",
     "Resources/excerpt-move/browser-notice-375.png",
@@ -29,13 +29,11 @@
     "Resources/excerpt-move/package-report.json",
     "Resources/excerpt-move/packed-native-report.json",
     "Resources/excerpt-move/validation.md",
-    "Resources/nutstore-content-merge/2026-10-14.md",
     "scripts/test-external-card-editor.js",
     "src/ExternalCardEditor.js",
     "src/FloatingControlLayout.js",
     "web/src/App.excerpt-move.test.jsx",
     "CHANGELOG.md",
-    "MEMORY/MEMORY.md",
     "README.md",
     "scripts/test-batch-comment-selection-lifecycle.js",
     "scripts/test-batch-no-excerpt-conversion.js",

@@ -26,7 +26,7 @@ Node 检查共 53 个脚本通过。首次执行发现 Bridge 生命周期测试
 
 测试安装包保留版本 0.1.24，位置为：
 
-`/Users/xiakangwei/.codex/visualizations/2026/10/11/01a12b7e-9db0-7b20-94d7-ea1d74eb052a/html-select-fold-fix/mn-comment-manager-html-select-fold-test.mnaddon`
+`$LOCAL_ARTIFACTS/html-select-fold-fix/mn-comment-manager-html-select-fold-test.mnaddon`
 
 包体为 565977 字节，SHA-256 为 `6143e9a5f20a4524eb86e3fd5d6e98d6d003ec0018f60edcde4ee71310c3817d`。核验结果和包内网页预览保存在相邻目录。
 

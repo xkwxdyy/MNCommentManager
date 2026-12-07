@@ -3,6 +3,7 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const { spawnSync } = require("child_process");
+const { copyPayload } = require("./support/runtime-paths");
 
 const projectRoot = path.resolve(__dirname, "..");
 const pluginSrcRoot = path.join(projectRoot, "src");
@@ -118,28 +119,19 @@ function getExtensionDir(addonId) {
   );
 }
 
-function copyRecursiveSync(src, dest) {
-  const stat = fs.statSync(src);
-  if (stat.isDirectory()) {
-    fs.mkdirSync(dest, { recursive: true });
-    for (const entry of fs.readdirSync(src)) {
-      copyRecursiveSync(path.join(src, entry), path.join(dest, entry));
-    }
-    return;
-  }
-
-  fs.copyFileSync(src, dest);
-}
-
 function syncSourceToExtension(extensionDir) {
-  console.log("[1/2] 开始同步src到插件目录");
-  fs.mkdirSync(extensionDir, { recursive: true });
-
-  for (const entry of fs.readdirSync(extensionDir)) {
-    fs.rmSync(path.join(extensionDir, entry), { recursive: true, force: true });
+  console.log("[1/2] 开始同步插件文件");
+  const staging = fs.mkdtempSync(path.join(os.tmpdir(), "mn-addon-live-payload-"));
+  try {
+    copyPayload(staging);
+    fs.mkdirSync(extensionDir, { recursive: true });
+    for (const entry of fs.readdirSync(extensionDir)) {
+      fs.rmSync(path.join(extensionDir, entry), { recursive: true, force: true });
+    }
+    fs.cpSync(staging, extensionDir, { recursive: true });
+  } finally {
+    fs.rmSync(staging, { recursive: true, force: true });
   }
-
-  copyRecursiveSync(pluginSrcRoot, extensionDir);
 }
 
 function isProcessRunning() {
@@ -228,7 +220,7 @@ function walkFiles(dir, files = []) {
 }
 
 function calcWatchFingerprint() {
-  const files = walkFiles(pluginSrcRoot).sort();
+  const files = [...walkFiles(pluginSrcRoot), path.join(projectRoot, "build", "payload.json")].sort();
   const hash = crypto.createHash("sha1");
 
   for (const file of files) {

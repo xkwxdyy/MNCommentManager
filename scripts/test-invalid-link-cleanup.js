@@ -1,6 +1,6 @@
+const { runtimePath } = require("./support/runtime-paths");
 const assert = require("assert");
 const fs = require("fs");
-const path = require("path");
 const vm = require("vm");
 
 const registry = {};
@@ -44,13 +44,12 @@ const context = {
   __MN_UNDO_GROUPING_MNCommentManagerAddon: { run(_name, _options, callback) { return callback(); } },
 };
 vm.createContext(context);
-const root = path.join(__dirname, "..");
-vm.runInContext(fs.readFileSync(path.join(root, "src", "CommentFoldState.js"), "utf8"), context);
-vm.runInContext(fs.readFileSync(path.join(root, "src", "CommentData.js"), "utf8"), context);
-vm.runInContext(fs.readFileSync(path.join(root, "src", "CommentMutations.js"), "utf8"), context);
+vm.runInContext(fs.readFileSync(runtimePath("CommentFoldState.js"), "utf8"), context);
+vm.runInContext(fs.readFileSync(runtimePath("CommentData.js"), "utf8"), context);
+vm.runInContext(fs.readFileSync(runtimePath("CommentMutations.js"), "utf8"), context);
 
 for (const name of ["CommentMarkdown", "RichCommentLifecycle"]) {
-  vm.runInContext(fs.readFileSync(path.join(root, "src", name + ".js"), "utf8"), context);
+  vm.runInContext(fs.readFileSync(runtimePath(name + ".js"), "utf8"), context);
 }
 const mutations = context.__MN_COMMENT_MUTATIONS__;
 const preview = mutations.previewInvalidLinkCleanupForNotes([current], { allowSingle: true, mode: "all" });

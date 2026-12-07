@@ -179,7 +179,7 @@
       "endTime": 1792298347977.285,
       "status": "passed",
       "message": "",
-      "name": "/Users/xiakangwei/Nutstore/Github/repository/07-marginnote-and-knowledge/MN-Addon/MNAddon-develop/mncommentmanager/web/src/App.excerpt-move.test.jsx"
+      "name": "$REPO/web/src/App.excerpt-move.test.jsx"
     }
   ]
 }

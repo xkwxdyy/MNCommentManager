@@ -23,6 +23,6 @@ MN Comment Manager 已经复用 MNPinner 的 `pan123-path-url.py`，按目录和
 
 ## 恢复与证据
 
-本轮验证见 [validation.json](validation.json)。隔离构建、原始清单及公开响应备份位于系统临时目录 `mn-corepack-fix-k8epja_5`；服务器旧清单及日志已备份至 `/var/www/mnpinner-update/backups/mncommentmanager-before-v0.1.26-20261013-010647/`。
+本轮验证见 [validation.json](validation.json)。隔离构建、原始清单及公开响应备份位于系统临时目录 `$RELEASE_CHECKS`；服务器旧清单及日志已备份至 `$SERVER_BACKUP_DIR/`。
 
 后续需要处理已上传包时，可选择批量脚本的 `publish/existing`，以现有包继续校验和同步更新源。

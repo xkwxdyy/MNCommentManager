@@ -5,8 +5,14 @@ import argparse
 import hashlib
 import json
 from pathlib import Path, PurePosixPath
+import re
 import stat
 import zipfile
+
+POLICY = json.loads((Path(__file__).resolve().parents[1] / "build/payload-policy.json").read_text(encoding="utf-8"))
+BLOCKED_SCRIPT = re.compile(POLICY["blockedScript"], re.IGNORECASE)
+EMPTY_DEV_CONFIG = re.compile(POLICY["emptyDevConfig"])
+DEV_CONFIG = "WebDevServerConfig.js"
 
 
 def protected_part(part):
@@ -15,9 +21,24 @@ def protected_part(part):
 
 def unsafe_name(value):
     name = PurePosixPath(value)
-    return (not value or name.is_absolute() or value != name.as_posix()
-            or ".." in name.parts or "\\" in value
-            or any(protected_part(part) for part in name.parts))
+    return (not value or value == "." or name.is_absolute() or value != name.as_posix()
+            or ".." in name.parts or "\\" in value or ":" in value
+            or any(ord(char) < 32 for char in value))
+
+
+def check_payload_path(value):
+    if not isinstance(value, str) or unsafe_name(value):
+        raise ValueError(f"Invalid payload path: {value}")
+    if BLOCKED_SCRIPT.search(value) or any(
+        part.startswith(".") or part in POLICY["blockedNames"] or part.endswith(tuple(POLICY["blockedSuffixes"]))
+        for part in value.lower().split("/")
+    ):
+        raise ValueError(f"Forbidden payload path: {value}")
+
+
+def check_release_dev_config(content):
+    if not EMPTY_DEV_CONFIG.fullmatch(content.decode("utf-8").strip()):
+        raise ValueError("WebDevServerConfig.js must return an empty URL in release packages")
 
 
 def local_path(root, value):
@@ -40,8 +61,8 @@ def source_files(root):
     def visit(directory):
         entries = list(directory.iterdir())
         # Reject protected names before inspecting or descending into any entry.
-        if any(unsafe_name(path.relative_to(root).as_posix()) for path in entries):
-            raise ValueError("Unsafe source entry")
+        for path in entries:
+            check_payload_path(path.relative_to(root).as_posix())
         for path in entries:
             mode = path.lstat().st_mode
             if stat.S_ISLNK(mode):
@@ -56,6 +77,32 @@ def source_files(root):
     return files
 
 
+def payload_targets(root):
+    source_files(local_path(root, "src"))
+    mapping = json.loads(local_path(root, "build/payload.json").read_text(encoding="utf-8"))
+    if not isinstance(mapping, list) or not mapping:
+        raise ValueError("Expected a nonempty payload mapping")
+    targets = []
+    dev_source = None
+    for entry in mapping:
+        source, target = entry["source"], entry["target"]
+        check_payload_path(source)
+        check_payload_path(target)
+        if not source.startswith("src/") or source.startswith("src/web-dist/") != target.startswith("web-dist/"):
+            raise ValueError("Invalid payload source")
+        if not source.startswith("src/web-dist/") and not local_path(root, source).is_file():
+            raise ValueError(f"Expected regular payload source: {source}")
+        targets.append(target)
+        if target == DEV_CONFIG:
+            dev_source = source
+    if sorted(set(targets)) != targets:
+        raise ValueError("Duplicate or unsorted payload targets")
+    if dev_source is None:
+        raise ValueError(f"Missing {DEV_CONFIG} in payload mapping")
+    check_release_dev_config(local_path(root, dev_source).read_bytes())
+    return set(targets)
+
+
 def validate(root, archive, manifest, source_root):
     root = root.resolve(strict=True)
     archive = local_path(root, archive)
@@ -63,7 +110,9 @@ def validate(root, archive, manifest, source_root):
     source_root = local_path(root, source_root)
     if archive.suffix != ".mnaddon" or not source_root.is_dir():
         raise ValueError("Expected a .mnaddon archive and a source directory")
-    expected_files = source_files(source_root)
+    expected_files = payload_targets(root)
+    if source_files(source_root) != expected_files:
+        raise ValueError("Staged file set differs from the payload mapping")
     expected = json.loads(manifest.read_text(encoding="utf-8"))
     with zipfile.ZipFile(archive) as package:
         files = [item for item in package.infolist() if not item.is_dir()]
@@ -74,12 +123,12 @@ def validate(root, archive, manifest, source_root):
             raise ValueError("Duplicate archive entries or missing root manifest")
         for item in package.infolist():
             name = item.filename[:-1] if item.is_dir() else item.filename
-            if unsafe_name(name):
-                raise ValueError("Unsafe archive entry")
+            check_payload_path(name)
             if stat.S_ISLNK(item.external_attr >> 16) or item.file_size > 128 * 1024 * 1024:
                 raise ValueError("Archive symlinks and oversized entries are forbidden")
         if set(names) != expected_files:
             raise ValueError("Archive/source file set differs")
+        check_release_dev_config(package.read(DEV_CONFIG))
         for item in files:
             source = local_path(source_root, item.filename)
             if not source.is_file() or hashlib.sha256(package.read(item)).digest() != hashlib.sha256(source.read_bytes()).digest():

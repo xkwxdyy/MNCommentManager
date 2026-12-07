@@ -1,9 +1,10 @@
+const { runtimePath } = require("./support/runtime-paths");
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const input = process.argv[2] ? path.resolve(process.argv[2]) : path.join(__dirname, '../src');
-const source = fs.readFileSync(path.join(input, 'WebPanelController.js'), 'utf8');
+const source = fs.readFileSync(runtimePath('WebPanelController.js', input), 'utf8');
 let lifecycle;
 const scripts = [], timers = [];
 const sandbox = vm.createContext({
@@ -37,7 +38,7 @@ assert.equal(page.window.__MNCommentManagerRequestedView, '');
 const menuSandbox = vm.createContext({ console, __MN_WEB_API_MNCommentManagerAddon: {
   showPanel(target, options) { assert.equal(target, controller); assert.equal(options.requestedView, 'workflow'); },
 } });
-vm.runInContext(fs.readFileSync(path.join(input, 'CommentWorkflowMenu.js'), 'utf8'), menuSandbox);
+vm.runInContext(fs.readFileSync(runtimePath('CommentWorkflowMenu.js', input), 'utf8'), menuSandbox);
 assert.equal(menuSandbox.__MN_COMMENT_WORKFLOW_MENU__.openWorkflowManager({ webController: controller }), true);
 
 // A native menu must leave before the Web manager is shown. Dismissing through
@@ -64,7 +65,7 @@ for (const mode of ['single', 'batch']) for (const coordinated of [false, true])
     assert.equal(addon.dynamicCommentContext, selected); assert.equal(addon.batchCommentContext, selected);
     assert.equal(target.recordingDraft, draft); target.view.hidden = false; events.push(['show']);
   } } });
-  vm.runInContext(fs.readFileSync(path.join(input, 'CommentWorkflowMenu.js'), 'utf8'), context);
+  vm.runInContext(fs.readFileSync(runtimePath('CommentWorkflowMenu.js', input), 'utf8'), context);
   assert.equal(context.__MN_COMMENT_WORKFLOW_MENU__.openWorkflowManager(addon), true);
   assert.deepEqual(events, [['dismiss', false], ['show']]);
   assert.equal(target.view.hidden, false); assert.equal(target.recordingDraft, draft);

@@ -56,7 +56,7 @@ MN Utils 是必需依赖；评论管理器不内置 `MNUtil` 或 `MNNote` 的副
 
 - **评论折叠**按宿主能力启用。缺少相关接口时，折叠功能会提示不可用，其余功能仍可使用。
 - **MN5 原生卡片菜单**属于内测宿主的可选接入方式。MN Utils 和评论管理器需要全局启用，并获得当前场景的运行许可；场景模板可保存许可和命令，无需额外放置工具栏按钮。
-- **已有动态入口**保留自定义动作；原生菜单覆盖范围无法确认时，动态入口继续保留。接入步骤与重复入口规则见[场景模板说明](https://github.com/xkwxdyy/MNCommentManager/blob/main/README.native-card-menu.md)。
+- **已有动态入口**保留自定义动作；原生菜单覆盖范围无法确认时，动态入口继续保留。接入步骤与重复入口规则见[原生卡片菜单](docs/guides/README.native-card-menu.md)。
 - **MN5 验收范围**目前为 Mac 卡片菜单。旧宿主、iPad、iPhone、文档摘录菜单、键盘与 VoiceOver 的完整验收仍待完成。当前源码中的功能不一定包含在既有同版本安装包中。
 - **删除、提取与批量处理**会改变卡片内容。首次使用前，建议先在测试卡片中确认选择范围与处理结果。
 
@@ -98,10 +98,10 @@ pnpm build
 
 ### 代码位置
 
-- `src/main.js` 与 `src/MNCommentManagerAddon.js`：JavaScriptCore 入口、生命周期与工具栏命令。
-- `src/WebPanelController.js` 与 `src/WebBridgeCommands.js`：浮动面板及原生通信。
-- `src/CommentData.js` 与 `src/CommentMutations.js`：评论读取、能力检测与内容修改。
-- `src/CommentWorkflowStore.js`、`src/CommentWorkflowRegistry.js`、`src/CommentWorkflowRunner.js` 与 `src/CommentWorkflowMenu.js`：工作流存储、动作注册、逐卡执行及菜单。
+- `src/main.js` 与 `src/addon/MNCommentManagerAddon.js`：JavaScriptCore 入口、生命周期与工具栏命令。
+- `src/bridge/WebPanelController.js` 与 `src/bridge/WebBridgeCommands.js`：浮动面板及原生通信。
+- `src/comments/data/CommentData.js` 与 `src/comments/editing/CommentMutations.js`：评论读取、能力检测与内容修改。
+- `src/workflows/CommentWorkflowStore.js`、`src/workflows/CommentWorkflowRegistry.js`、`src/workflows/CommentWorkflowRunner.js` 与 `src/workflows/CommentWorkflowMenu.js`：工作流存储、动作注册、逐卡执行及菜单。
 - `web/`：React 与 Vite 前端源码。
 - `src/update-fallback/`：更新清单和结构化更新日志的备用数据。
 

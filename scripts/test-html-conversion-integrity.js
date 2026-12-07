@@ -1,8 +1,8 @@
+const { runtimePath } = require("./support/runtime-paths");
 const assert = require('assert');
 const fs = require('fs');
-const path = require('path');
 const vm = require('vm');
-const source = fs.readFileSync(process.env.MNCM_MUTATIONS_SOURCE || path.join(__dirname, '../src/CommentMutations.js'), 'utf8');
+const source = fs.readFileSync(process.env.MNCM_MUTATIONS_SOURCE || runtimePath("CommentMutations.js"), 'utf8');
 function run(mode, batch = false, multiple = false) {
   const events = [];
   const original = { type: 'HtmlNote', text: '**[中文](https://example.test)**', html: '<b><a href="https://example.test">中文</a></b>' };
@@ -26,8 +26,8 @@ function run(mode, batch = false, multiple = false) {
   let snapshots = 0;
   const snapshot = target => (++snapshots, { noteId: target.noteId, comments: target.comments.map((c, index) => ({ index, originalType: c.type, type: c.type === 'HtmlNote' ? 'HtmlComment' : (c.markdown ? 'markdownComment' : 'textComment'), text: c.text, capabilities: { isHtml: c.type === 'HtmlNote', isMarkdown: c.markdown === true } })) });
   const context = vm.createContext({ console, MNUtil: { showHUD(text) { events.push('hud:' + text); }, refreshAfterDBChanged() { events.push('db-refresh'); } }, __MN_UNDO_GROUPING_MNCommentManagerAddon: { run(_a, _o, fn) { return fn(); } }, __MN_COMMENT_DATA__: { getWrappedNoteById() { return note; }, getNoteSnapshot: snapshot } });
-  vm.runInContext(fs.readFileSync(process.env.MNCM_HTML_SOURCE || path.join(__dirname, '../src/CommentHtmlConversion.js'), 'utf8'), context);
-  vm.runInContext(fs.readFileSync(path.join(__dirname, '../src/CommentModuleRules.js'), 'utf8'), context);
+  vm.runInContext(fs.readFileSync(process.env.MNCM_HTML_SOURCE || runtimePath("CommentHtmlConversion.js"), 'utf8'), context);
+  vm.runInContext(fs.readFileSync(runtimePath("CommentModuleRules.js"), 'utf8'), context);
   vm.runInContext(source, context);
   const api = context.__MN_COMMENT_MUTATIONS__;
   const result = batch ? api.convertHtmlCommentsToMarkdownForNotes([note], {allowSingle: true}) : api.convertHtmlCommentsToMarkdown('N', multiple ? [0, 2] : [0]);
@@ -128,8 +128,8 @@ assert.equal(run('ok',true).snapshots,0,'batch conversion must not render unrela
     __MN_UNDO_GROUPING_MNCommentManagerAddon: { run(_a, _o, fn) { return fn(); } },
     __MN_COMMENT_DATA__: { getWrappedNoteById: () => card, getNoteSnapshot: snapshot },
   });
-  vm.runInContext(fs.readFileSync(path.join(__dirname, '../src/CommentRichFormat.js'), 'utf8'), ctx);
-  vm.runInContext(fs.readFileSync(process.env.MNCM_HTML_SOURCE || path.join(__dirname, '../src/CommentHtmlConversion.js'), 'utf8'), ctx);
+  vm.runInContext(fs.readFileSync(runtimePath("CommentRichFormat.js"), 'utf8'), ctx);
+  vm.runInContext(fs.readFileSync(process.env.MNCM_HTML_SOURCE || runtimePath("CommentHtmlConversion.js"), 'utf8'), ctx);
   vm.runInContext(source, ctx);
   const res = ctx.__MN_COMMENT_MUTATIONS__.convertHtmlCommentsToMarkdown('RTF-N', [0]);
   assert.equal((res.stats || res).convertedComments, 1);

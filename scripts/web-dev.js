@@ -2,6 +2,7 @@ const fs = require("fs");
 const path = require("path");
 const { spawn } = require("child_process");
 const prepareKatexCss = require("./prepare-katex-css");
+const { runtimePath } = require("./support/runtime-paths");
 
 function getLocalBin(rootDir, name) {
   const ext = process.platform === "win32" ? ".cmd" : "";
@@ -34,7 +35,7 @@ function main() {
   const devServerURL = process.env.MN_WEB_DEV_URL || `http://${host}:${port}`;
   const viteBin = getLocalBin(rootDir, "vite");
   const viteConfigPath = path.join(rootDir, "web", "vite.config.js");
-  const devConfigPath = path.join(rootDir, "src", "WebDevServerConfig.js");
+  const devConfigPath = runtimePath("WebDevServerConfig.js");
   const fnName = readDevServerFunctionName(devConfigPath);
 
   prepareKatexCss(rootDir);

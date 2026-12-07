@@ -1,11 +1,12 @@
 #!/usr/bin/env node
+const { runtimePath } = require("./support/runtime-paths");
 "use strict";
 
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
-const modulePath = path.resolve(process.argv[2] || path.join(__dirname, "../src/NativeMenuVisibility.js"));
+const modulePath = path.resolve(process.argv[2] || runtimePath("NativeMenuVisibility.js"));
 const context = vm.createContext({});
 vm.runInContext(fs.readFileSync(modulePath, "utf8"), context, { filename: modulePath });
 const visibility = context.__MN_NATIVE_MENU_VISIBILITY_MNCommentManagerAddon;

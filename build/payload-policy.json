@@ -1,0 +1,16 @@
+{
+  "blockedNames": [
+    "__macosx", "__pycache__", "agents.md", "artifacts", "build", "build-release.js",
+    "changelog-build.js", "changelog.md", "check-docs-hygiene.js", "ci", "claude.md",
+    "cursor", "debug", "design.md", "dev-web.js", "docs", "live-deploy.js",
+    "node_modules", "package-lock.json", "package.json", "pnpm-lock.yaml", "readme.md",
+    "reference", "release-build.js", "skill.md", "tests", "web-build.js", "web-dev.js", "yarn.lock"
+  ],
+  "blockedSuffixes": [
+    ".bak", ".backup", ".db", ".env", ".key", ".local.json", ".log", ".map",
+    ".marginnotes", ".marginpkg", ".mnaddon", ".mobileprovision", ".p12",
+    ".pem", ".pyc", ".pyo", ".sqlite", ".sqlite3"
+  ],
+  "blockedScript": "(?:^|/)scripts/(?:[^/]+/)*(?:(?:check-|build-|test-|sync-)[^/]*|release-build|live-deploy|web-build|web-dev|dev-web|changelog-build)\\.[cm]?js$",
+  "emptyDevConfig": "function\\s+__MNGetWebDevServerURL_MNCommentManagerAddon\\s*\\(\\s*\\)\\s*\\{\\s*return\\s*(?:\"\"|'')\\s*;?\\s*\\}"
+}

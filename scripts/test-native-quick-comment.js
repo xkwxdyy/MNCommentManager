@@ -1,3 +1,4 @@
+const { runtimePath } = require("./support/runtime-paths");
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
@@ -53,7 +54,7 @@ function fixture(platform = 'iphone', wrapActions = null, theme = 'Default', con
     return { new() { return { view: new View(), callbacks: members }; } };
   };
   for (const file of ['CommentActionUI', 'NativeQuickCommentController']) {
-    vm.runInContext(fs.readFileSync(`${process.env.MNCM_RUNTIME_DIR || 'src'}/${file}.js`, 'utf8'), root);
+    vm.runInContext(fs.readFileSync(runtimePath(file + '.js', process.env.MNCM_RUNTIME_DIR), 'utf8'), root);
   }
   s.native = root.__MN_NATIVE_QUICK_COMMENT_MNCommentManagerAddon;
   if (wrapActions) {

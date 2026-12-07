@@ -1,6 +1,6 @@
+const { runtimePath } = require("./support/runtime-paths");
 const assert = require("assert");
 const fs = require("fs");
-const path = require("path");
 const vm = require("vm");
 
 function runScenario(command, useApplicationFallback = false) {
@@ -77,7 +77,7 @@ function runScenario(command, useApplicationFallback = false) {
       },
     },
   });
-  const source = fs.readFileSync(path.join(__dirname, "../src/CommentMutations.js"), "utf8");
+  const source = fs.readFileSync(runtimePath("CommentMutations.js"), "utf8");
   vm.runInContext(source, context, { filename: "CommentMutations.js" });
 
   if (command === "moveComments") {
@@ -174,7 +174,7 @@ function runBidirectionalDeleteScenario() {
       },
     },
   });
-  const sourceCode = fs.readFileSync(path.join(__dirname, "../src/CommentMutations.js"), "utf8");
+  const sourceCode = fs.readFileSync(runtimePath("CommentMutations.js"), "utf8");
   vm.runInContext(sourceCode, context, { filename: "CommentMutations.js" });
   const api = context.__MN_COMMENT_MUTATIONS__;
   const preview = api.previewBidirectionalLinks(sourceId, [1]);
@@ -287,7 +287,7 @@ function reorderFixture() {
     __MN_NOTE_ACCESS_MNCommentManagerAddon: { byId: () => note, parentId: () => 'parent' },
     __MN_UNDO_GROUPING_MNCommentManagerAddon: { run(_name, _opts, callback) { callback(); } } });
   for (const module of ['CommentModuleRules', 'CommentFoldState', 'CommentData', 'CommentMutations', 'WebBridgeCommands']) {
-    vm.runInContext(fs.readFileSync(path.join(__dirname, '../src', module + '.js'), 'utf8'), context);
+    vm.runInContext(fs.readFileSync(runtimePath(module + '.js'), 'utf8'), context);
   }
   return { note, writes, api: context.__MN_COMMENT_MUTATIONS__, rules: context.__MN_COMMENT_MODULE_RULES__,
     commands: context.__MN_WEB_BRIDGE_COMMANDS_MNCommentManagerAddon.commands,

@@ -1,6 +1,6 @@
+const { runtimePath } = require("./support/runtime-paths");
 const assert = require("assert");
 const fs = require("fs");
-const path = require("path");
 const vm = require("vm");
 
 const notes = {};
@@ -93,7 +93,7 @@ const context = vm.createContext({
 [
   "CommentFoldState", "NoteAccess", "CommentData", "CommentMutations", "CommentBatchEditor",
   "CommentWorkflowStore", "CommentWorkflowRegistry", "CommentWorkflowRunner", "WebBridgeCommands",
-].forEach((name) => vm.runInContext(fs.readFileSync(path.join(__dirname, "../src", `${name}.js`), "utf8"), context, { filename: `${name}.js` }));
+].forEach((name) => vm.runInContext(fs.readFileSync(runtimePath(`${name}.js`), "utf8"), context, { filename: `${name}.js` }));
 const data = context.__MN_COMMENT_DATA__;
 const folding = context.__MN_COMMENT_FOLD_STATE_MNCommentManagerAddon;
 const editor = context.__MN_COMMENT_BATCH_EDITOR__;
@@ -101,7 +101,7 @@ const commands = context.__MN_WEB_BRIDGE_COMMANDS_MNCommentManagerAddon.commands
 const json = (value) => JSON.parse(JSON.stringify(value));
 
 {
-  vm.runInContext(fs.readFileSync(path.join(__dirname, "../src/RichCommentLifecycle.js"), "utf8"), context);
+  vm.runInContext(fs.readFileSync(runtimePath("RichCommentLifecycle.js"), "utf8"), context);
   const comments = Array.from({ length: 120 }, (_, index) => ({ type: "TextNote", text: "正文", mnCommentId: String(index) }));
   let reads = 0;
   const card = { noteId: "fold-perf", comments, appendTextComment() {}, setCommentsCollapsed() {},

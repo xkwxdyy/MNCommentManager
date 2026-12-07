@@ -1,6 +1,6 @@
+const { runtimePath } = require("./support/runtime-paths");
 const assert = require("assert");
 const fs = require("fs");
-const path = require("path");
 const vm = require("vm");
 
 const calls = [];
@@ -37,7 +37,7 @@ const context = {
   },
 };
 vm.createContext(context);
-vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "src", "CommentBatchEditor.js"), "utf8"), context);
+vm.runInContext(fs.readFileSync(runtimePath("CommentBatchEditor.js"), "utf8"), context);
 const editor = context.__MN_COMMENT_BATCH_EDITOR__;
 
 assert.deepStrictEqual(editor.selectCommentIndices(note("A"), { types: ["html"] }), [2]);

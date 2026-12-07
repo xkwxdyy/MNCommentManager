@@ -1,3 +1,4 @@
+const { runtimePath } = require("./support/runtime-paths");
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -23,7 +24,7 @@ function setup(sourceRows, targetRows) {
     __MN_UNDO_GROUPING_MNCommentManagerAddon:undo,
     __MN_NOTE_ACCESS_MNCommentManagerAddon:{byId(id){lookups.push(id);return notes.get(id);},parentId(){return '';}} });
   for(const mod of ['CommentModuleRules','CommentFoldState','CommentData','CommentMutations','WebBridgeCommands']) {
-    vm.runInContext(fs.readFileSync(path.join(runtime,mod+'.js'),'utf8'),ctx);
+    vm.runInContext(fs.readFileSync(runtimePath(mod+'.js', runtime),'utf8'),ctx);
   }
   const data = ctx.__MN_COMMENT_DATA__, commands = ctx.__MN_WEB_BRIDGE_COMMANDS_MNCommentManagerAddon.commands;
   const snapshot = () => data.getNoteSnapshot(source);

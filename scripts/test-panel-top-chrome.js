@@ -1,3 +1,4 @@
+const { runtimePath } = require("./support/runtime-paths");
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
@@ -18,7 +19,7 @@ function fixture() {
     NSUserDefaults: { standardUserDefaults: () => ({ objectForKey: key => preferences.get(key), setObjectForKey(value, key) { preferences.set(key, value); } }) },
     NSTimer: { scheduledTimerWithTimeInterval(_delay, _repeat, callback) { timers.push(callback); } },
   });
-  for (const name of ['PanelContentBounds', 'WebPanelController']) vm.runInContext(fs.readFileSync(path.join(sourceRoot, name + '.js'), 'utf8'), context);
+  for (const name of ['PanelContentBounds', 'WebPanelController']) vm.runInContext(fs.readFileSync(runtimePath(name + '.js', sourceRoot), 'utf8'), context);
   let frame = { x: 0, y: 0, width: 740, height: 620 };
   const view = { hidden: false, bounds: { x: 0, y: 0, width: 740, height: 620 }, setNeedsLayout() {} };
   Object.defineProperties(view, {

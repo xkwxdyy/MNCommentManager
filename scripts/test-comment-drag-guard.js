@@ -1,9 +1,8 @@
+const { runtimePath } = require("./support/runtime-paths");
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
-const path = require('node:path');
-const root = path.join(__dirname, '..');
-const sourceRoot = process.env.MNCM_DRAG_SOURCE_DIR || path.join(root, 'src');
+const sourceRoot = process.env.MNCM_DRAG_SOURCE_DIR;
 function fixture() {
   let groups = 0, moves = 0, revision = '1', ignoreMove = false;
   const note = { noteId: 'n', comments: ['a', 'b', 'c'].map(text => ({ text })), refresh() {},
@@ -12,7 +11,7 @@ function fixture() {
   const ctx = vm.createContext({ console, MNUtil: { refreshAfterDBChanged() {} },
     __MN_COMMENT_DATA__: { getWrappedNoteById: id => id === 'n' ? note : null, getNoteSnapshot: snapshot },
     __MN_UNDO_GROUPING_MNCommentManagerAddon: { run(_name, _options, fn) { groups++; return fn(); } } });
-  for (const file of ['CommentModuleRules.js', 'CommentMutations.js', 'WebBridgeCommands.js']) vm.runInContext(fs.readFileSync(path.join(sourceRoot, file), 'utf8'), ctx, { filename: file });
+  for (const file of ['CommentModuleRules.js', 'CommentMutations.js', 'WebBridgeCommands.js']) vm.runInContext(fs.readFileSync(runtimePath(file, sourceRoot), 'utf8'), ctx, { filename: file });
   return { ctx, note, snapshot, guard: () => ({ expectedStructure: ctx.__MN_COMMENT_MODULE_RULES__.structureSignature(snapshot().comments), expectedRevision: revision }),
     counts: () => ({ groups, moves }), setRevision: value => { revision = value; }, ignore: () => { ignoreMove = true; } };
 }

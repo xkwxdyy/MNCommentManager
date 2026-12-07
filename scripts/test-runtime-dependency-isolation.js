@@ -1,12 +1,13 @@
+const { runtimePath } = require("./support/runtime-paths");
 const assert = require("assert");
 const fs = require("fs");
 const path = require("path");
 const vm = require("vm");
 
 const rootDir = path.join(__dirname, "..");
-const mainSource = fs.readFileSync(path.join(rootDir, "src/main.js"), "utf8");
-const addonSource = fs.readFileSync(path.join(rootDir, "src/MNCommentManagerAddon.js"), "utf8");
-const panelSource = fs.readFileSync(path.join(rootDir, "src/WebPanelController.js"), "utf8");
+const mainSource = fs.readFileSync(runtimePath("main.js"), "utf8");
+const addonSource = fs.readFileSync(runtimePath("MNCommentManagerAddon.js"), "utf8");
+const panelSource = fs.readFileSync(runtimePath("WebPanelController.js"), "utf8");
 const forbiddenRuntimeFiles = [
   path.join(rootDir, "src/vendor/mnutils.js"),
   path.join(rootDir, "src/vendor/mnnote.js"),
@@ -36,7 +37,7 @@ function loadMain() {
   };
 
   vm.createContext(context);
-  vm.runInContext(fs.readFileSync(path.join(rootDir, "src", "NoteAccess.js"), "utf8"), context);
+  vm.runInContext(fs.readFileSync(runtimePath("NoteAccess.js"), "utf8"), context);
   vm.runInContext(mainSource, context, { filename: "main.js" });
   const addon = context.JSB.newAddon("/addons/marginnote.extension.mncommentmanager");
   return { required, addon };
@@ -186,8 +187,8 @@ function loadAddon({
   if (provideMNUtilsRuntime) installMNUtilsRuntime();
 
   vm.createContext(context);
-  vm.runInContext(fs.readFileSync(path.join(rootDir, "src", "NoteAccess.js"), "utf8"), context);
-  for (const module of ['NativeEntryPolicy', 'NativeMenuVisibility', 'NativeSceneEntries', 'NativeCardMenuActions', 'CommentActionUI']) vm.runInContext(fs.readFileSync(path.join(path.join(rootDir, "src"), module + ".js"), "utf8"), context);
+  vm.runInContext(fs.readFileSync(runtimePath("NoteAccess.js"), "utf8"), context);
+  for (const module of ['NativeEntryPolicy', 'NativeMenuVisibility', 'NativeSceneEntries', 'NativeCardMenuActions', 'CommentActionUI']) vm.runInContext(fs.readFileSync(runtimePath(module + ".js"), "utf8"), context);
   vm.runInContext(addonSource, context, { filename: "MNCommentManagerAddon.js" });
   const members = context.createMNCommentManagerAddon("/addons/marginnote.extension.mncommentmanager");
   context.self = { window: { id: "addon-window" } };

@@ -1,6 +1,6 @@
 # C、D 组原生样式核验
 
-日期：2026-11-15。宿主：MarginNote 5.1.0（51007）Mac。输入文件：[字段样式预览](</Users/xiakangwei/Nutstore/MarginNote/MarginNote Develop/MarginNote Addon/Projects/mnknowledgebase/.tmp/field-style-explorer-20261115/field-style-explorer.html>)；交付时源文件 SHA-256 为 `70a9d3cafd47ae1fbba2767c0d026497f8f72ebbb2e4b2459a1d72aa52d35f02`。源文件未修改。
+日期：2026-11-15。宿主：MarginNote 5.1.0（51007）Mac。输入文件：本地文件 `field-style-explorer.html`；交付时源文件 SHA-256 为 `70a9d3cafd47ae1fbba2767c0d026497f8f72ebbb2e4b2459a1d72aa52d35f02`。源文件未修改。
 
 本次标准是保存为具有 RTF 的原生 HTML 评论，继续由原生富文本编辑器编辑；HTML 渲染评论与 Markdown HTML 不作为实现通过。
 
@@ -37,6 +37,6 @@ rawNote.appendRichTextComment('▍证明', {
 
 ## 证据与保留项
 
-真实样式子卡：`19009663-C0B9-40E4-9EC3-3DD4211F9E03`，位于“评论管理器格式刷验收 2026-11-15”学习集。根卡中的格式刷验收评论仍保持整批撤销后的原始状态。
+真实样式子卡：`[标识已脱敏]`，位于“评论管理器格式刷验收 2026-11-15”学习集。根卡中的格式刷验收评论仍保持整批撤销后的原始状态。
 
 原始插件回执、RTF、扩展 AppKit 解析及 Cocoa 转换结果位于 `artifacts/format-brush-native/live-evidence/styles-*.json`、`style-native-*-appkit.json`、`style-cocoa-*.json`。独立 Cocoa 转换仅使用本地静态 HTML，未写入 MarginNote。C/D 的完整原生写入、双击修改和修改后保留格式均未通过本轮验证，不以已有普通淡蓝色评论的双击实测替代。

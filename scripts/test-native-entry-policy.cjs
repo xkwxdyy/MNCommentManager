@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+const { runtimePath } = require("./support/runtime-paths");
 "use strict";
 
 const assert = require("node:assert/strict");
@@ -6,7 +7,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 
-const modulePath = path.resolve(process.argv[2] || path.join(__dirname, "../src/NativeEntryPolicy.js"));
+const modulePath = path.resolve(process.argv[2] || runtimePath("NativeEntryPolicy.js"));
 const context = vm.createContext({});
 vm.runInContext(fs.readFileSync(modulePath, "utf8"), context, { filename: modulePath });
 const policy = context.__MN_NATIVE_ENTRY_POLICY_MNCommentManagerAddon;

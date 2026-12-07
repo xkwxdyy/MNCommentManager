@@ -1,5 +1,5 @@
 {
-  "package": "/Users/xiakangwei/Nutstore/Github/repository/07-marginnote-and-knowledge/MN-Addon/MNAddon-develop/mncommentmanager/Resources/releases/v0.1.30/package/mn-comment-manager-v0.1.30.mnaddon",
+  "package": "$REPO/Resources/releases/v0.1.30/package/mn-comment-manager-v0.1.30.mnaddon",
   "plugin": "mncommentmanager",
   "channel": "stable",
   "builtOn": "2026-10-19",
@@ -17,7 +17,7 @@
   "distBytesMatchArchive": true,
   "uploadMethod": "Arc logged-in webpage and native macOS picker",
   "folder": "MNCommentManager",
-  "folderId": 28467434,
+  "folderId": null,
   "uploader": "Codex",
   "sameNameExistedBefore": false,
   "downloadUrl": "https://1826456163.cdn.123clouddisk.com/1826456163/MNCommentManager/mn-comment-manager-v0.1.30.mnaddon",

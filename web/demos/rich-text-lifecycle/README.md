@@ -29,7 +29,7 @@
 ```sh
 node web/demos/rich-text-lifecycle/test-model.mjs
 node web/demos/rich-text-lifecycle/build-prototype.mjs
-MN_PUPPETEER_MODULE=/Users/xiakangwei/node_modules/puppeteer \
+MN_PUPPETEER_MODULE=../../../node_modules/puppeteer \
   node web/demos/rich-text-lifecycle/check-browser.cjs
 ```
 

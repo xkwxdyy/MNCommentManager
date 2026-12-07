@@ -1,8 +1,7 @@
+const { runtimePath } = require("./support/runtime-paths");
 const assert = require('assert/strict');
 const fs = require('fs');
-const path = require('path');
 const vm = require('vm');
-const root = path.resolve(__dirname, '..');
 const A='AAAAAAAA-AAAA-AAAA-AAAA-AAAAAAAAAAAA';
 const B='BBBBBBBB-BBBB-BBBB-BBBB-BBBBBBBBBBBB';
 const C='CCCCCCCC-CCCC-CCCC-CCCC-CCCCCCCCCCCC';
@@ -21,7 +20,7 @@ const context=vm.createContext({
   __MN_COMMENT_DATA__:{getWrappedNoteById:id=>notes.get(id),getNoteSnapshot:note=>({noteId:note.noteId,comments:[]}),getCurrentNoteSnapshot:()=>({noteId:B,comments:[]})},
   __MN_WEB_API_MNCommentManagerAddon:{showPanel(c,options){assert.equal(options.externalCardEditor,true);shows.push(c.externalCardEditorSession.noteId);c.view.hidden=false;c.view.superview={};}}
 });
-vm.runInContext(fs.readFileSync(path.join(root,'src/ExternalCardEditor.js'),'utf8'),context);
+vm.runInContext(fs.readFileSync(runtimePath("ExternalCardEditor.js"),'utf8'),context);
 const api=context.__MN_CARD_EDITOR_MNCommentManagerAddon;
 const request=(noteId,requestId)=>({schema:1,source:'mnpinner',action:'openCardEditor',noteId,requestId,window:win,language:'en-US'});
 async function rejects(promise,code){await assert.rejects(promise,error=>error.code===code);}
@@ -73,7 +72,7 @@ async function rejects(promise,code){await assert.rejects(promise,error=>error.c
   await rejects(api.open({...request(A,'wrong-source'),source:'unknown'}),'EDITOR_UNAVAILABLE');
   await rejects(api.open({...request(A,'missing-id'),noteId:''}),'EDITOR_UNAVAILABLE');
   // Production read commands must use the session resolver rather than current focus.
-  vm.runInContext(fs.readFileSync(path.join(root,'src/WebBridgeCommands.js'),'utf8'),context);
+  vm.runInContext(fs.readFileSync(runtimePath("WebBridgeCommands.js"),'utf8'),context);
   api.register(addon);controller.view.hidden=true;
   const hiddenBusy=api.open(request(A,'hidden-busy'));
   callbacks.shift()('{"ready":false}'); await rejects(hiddenBusy,'EDITOR_BUSY');

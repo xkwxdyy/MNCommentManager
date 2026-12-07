@@ -1,6 +1,6 @@
+const { runtimePath } = require("./support/runtime-paths");
 const assert = require("assert");
 const fs = require("fs");
-const path = require("path");
 const vm = require("vm");
 
 function runEditScenario({ immediateRefresh = true }) {
@@ -71,8 +71,8 @@ function runEditScenario({ immediateRefresh = true }) {
       },
     },
   });
-  vm.runInContext(fs.readFileSync(path.join(__dirname, "../src/RichCommentLifecycle.js"), "utf8"), context);
-  const source = fs.readFileSync(path.join(__dirname, "../src/CommentMutations.js"), "utf8");
+  vm.runInContext(fs.readFileSync(runtimePath("RichCommentLifecycle.js"), "utf8"), context);
+  const source = fs.readFileSync(runtimePath("CommentMutations.js"), "utf8");
   vm.runInContext(source, context, { filename: "CommentMutations.js" });
 
   const snapshot = context.__MN_COMMENT_MUTATIONS__.editCommentText(

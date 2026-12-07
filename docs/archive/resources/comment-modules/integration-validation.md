@@ -41,7 +41,7 @@ npm run test:comment-gesture
 node node_modules/vitest/vitest.mjs run web/src
 node node_modules/vite/bin/vite.js build --config web/vite.config.js --outDir /tmp/mncommentmanager-module-integration
 node node_modules/vite/bin/vite.js build --config web/vite.release.config.js --outDir /tmp/mncommentmanager-module-release
-MN_MODULE_DEMO_PLAYWRIGHT=/Users/xiakangwei/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright node scripts/check-comment-module-panel.mjs
+node scripts/check-comment-module-panel.mjs
 ```
 
 修改共享规则 `web/src/lib/commentModules.mjs` 后，运行 `node scripts/sync-comment-module-rules.mjs` 更新原生对应文件。测试命令检查生成结果是否一致。

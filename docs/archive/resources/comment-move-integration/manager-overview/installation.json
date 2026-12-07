@@ -1,6 +1,6 @@
 {
-  "target": "/Users/xiakangwei/Library/Containers/QReader.MarginStudy.easy/Data/Library/MarginNote Extensions/marginnote.extension.mncommentmanager",
-  "backup": "/Users/xiakangwei/Library/Containers/QReader.MarginStudy.easy/Data/Library/MarginNote Extensions/.addon-backups/marginnote.extension.mncommentmanager-e7363e6495f7464f9ab52ff741350108",
+  "target": "$MARGINNOTE_EXTENSIONS/marginnote.extension.mncommentmanager",
+  "backup": "$LOCAL_INSTALL_BACKUP",
   "installed_file_count": 106,
   "byte_parity": true,
   "normal_quit_verified": true,

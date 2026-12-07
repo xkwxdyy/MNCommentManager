@@ -1,6 +1,6 @@
 # 双指多选优化验证
 
-2026-10-12 补充：用户测试优化包后反馈“很丝滑。效果好多了。”，实际体验改善已获确认；量化指标与完整边界测试没有提供，仍保留待验收项。用户随后调用 mn-release，授权完整发版；下述记录描述发布前的实施验证。
+2026-10-12 补充：优化包的滑动体验改善已获确认；量化指标与完整边界测试没有提供，仍保留待验收项。下述记录描述发布前的实施验证。
 
 2026-10-12。用户已确认 [调研与方案](./research-and-prd.md) 中的实施方向。跟踪 [Issue #64](https://github.com/xkwxdyy/MNCommentManager/issues/64)，关联 #59 和 #60；真实设备尚未验收，问题保持开放。
 
@@ -40,7 +40,7 @@
 
 测试安装包保留版本 0.1.24，位置为：
 
-`/Users/xiakangwei/.codex/visualizations/2026/10/11/01a12b7e-9db0-7b20-94d7-ea1d74eb052a/two-finger-optimization/mn-comment-manager-two-finger-optimized-test.mnaddon`
+`$LOCAL_ARTIFACTS/two-finger-optimization/mn-comment-manager-two-finger-optimized-test.mnaddon`
 
 包体为 567351 字节，SHA-256 为 `eb3bf6de1e263ede315c063ad6c5b0dacbf877fb04acaef8d6f8c99392b81296`。相邻的 `package-validation.json` 保存源码摘要，`preview/` 保存从最终包提取的网页。此前的 HTML 下拉框与折叠回归修复已经包含在测试包中。
 

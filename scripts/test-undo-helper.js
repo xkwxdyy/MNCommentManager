@@ -1,3 +1,4 @@
+const { runtimePath } = require("./support/runtime-paths");
 const assert = require("assert");
 const fs = require("fs");
 const path = require("path");
@@ -38,7 +39,7 @@ function loadHelper(swallowNativeException = false) {
     },
   };
   vm.createContext(context);
-  const source = fs.readFileSync(path.join(runtime, "UndoGroupingHelper.js"), "utf8");
+  const source = fs.readFileSync(runtimePath("UndoGroupingHelper.js", runtime), "utf8");
   vm.runInContext(source, context, { filename: "UndoGroupingHelper.js" });
   return {
     context,

@@ -1,3 +1,4 @@
+const { runtimePath } = require("./support/runtime-paths");
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -113,10 +114,10 @@ function setup(options = {}) {
   context.MNUtil.notebookController = { notebookId: 'book', view: { hidden: false },
     get focusNote() { return notes[focusId]; }, mindmapView: mindmap };
   vm.createContext(context);
-  vm.runInContext(fs.readFileSync(path.join(runtime, "NoteAccess.js"), "utf8"), context);
-  for (const module of ['NativeEntryPolicy', 'NativeMenuVisibility', 'NativeSceneEntries', 'NativeCardMenuActions']) vm.runInContext(fs.readFileSync(path.join(runtime, module + ".js"), "utf8"), context);
+  vm.runInContext(fs.readFileSync(runtimePath("NoteAccess.js", runtime), "utf8"), context);
+  for (const module of ['NativeEntryPolicy', 'NativeMenuVisibility', 'NativeSceneEntries', 'NativeCardMenuActions']) vm.runInContext(fs.readFileSync(runtimePath(module + ".js", runtime), "utf8"), context);
   for (const file of ['CommentModuleRules.js', 'FloatingControlLayout.js', 'CommentMutations.js', 'CommentMoveGesture.js', 'CommentMoveViews.js', 'CommentMoveController.js', 'DynamicCommentActions.js', 'MNCommentManagerAddon.js']) {
-    vm.runInContext(fs.readFileSync(path.join(runtime, file), 'utf8'), context, { filename: file });
+    vm.runInContext(fs.readFileSync(runtimePath(file, runtime), 'utf8'), context, { filename: file });
   }
   context.self = addon;
   Object.assign(addon, context.createMNCommentManagerAddon(runtime));

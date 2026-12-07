@@ -10,11 +10,11 @@
       ]
     },
     {
-      "name": "Syntax src/QuickHandwriting.js",
+      "name": "Syntax src/quick-input/QuickHandwriting.js",
       "argv": [
         "node",
         "--check",
-        "src/QuickHandwriting.js"
+        "src/quick-input/QuickHandwriting.js"
       ]
     },
     {
@@ -714,235 +714,235 @@
       ]
     },
     {
-      "name": "Syntax src/AddonUpdater.js",
+      "name": "Syntax src/updates/AddonUpdater.js",
       "argv": [
         "node",
         "--check",
-        "src/AddonUpdater.js"
+        "src/updates/AddonUpdater.js"
       ]
     },
     {
-      "name": "Syntax src/BatchCommentActions.js",
+      "name": "Syntax src/native-ui/BatchCommentActions.js",
       "argv": [
         "node",
         "--check",
-        "src/BatchCommentActions.js"
+        "src/native-ui/BatchCommentActions.js"
       ]
     },
     {
-      "name": "Syntax src/CommentActionSettings.js",
+      "name": "Syntax src/native-ui/CommentActionSettings.js",
       "argv": [
         "node",
         "--check",
-        "src/CommentActionSettings.js"
+        "src/native-ui/CommentActionSettings.js"
       ]
     },
     {
-      "name": "Syntax src/CommentBatchEditor.js",
+      "name": "Syntax src/comments/editing/CommentBatchEditor.js",
       "argv": [
         "node",
         "--check",
-        "src/CommentBatchEditor.js"
+        "src/comments/editing/CommentBatchEditor.js"
       ]
     },
     {
-      "name": "Syntax src/CommentData.js",
+      "name": "Syntax src/comments/data/CommentData.js",
       "argv": [
         "node",
         "--check",
-        "src/CommentData.js"
+        "src/comments/data/CommentData.js"
       ]
     },
     {
-      "name": "Syntax src/CommentFoldState.js",
+      "name": "Syntax src/comments/data/CommentFoldState.js",
       "argv": [
         "node",
         "--check",
-        "src/CommentFoldState.js"
+        "src/comments/data/CommentFoldState.js"
       ]
     },
     {
-      "name": "Syntax src/CommentHtmlConversion.js",
+      "name": "Syntax src/comments/editing/CommentHtmlConversion.js",
       "argv": [
         "node",
         "--check",
-        "src/CommentHtmlConversion.js"
+        "src/comments/editing/CommentHtmlConversion.js"
       ]
     },
     {
-      "name": "Syntax src/CommentModuleOperations.js",
+      "name": "Syntax src/comments/modules/CommentModuleOperations.js",
       "argv": [
         "node",
         "--check",
-        "src/CommentModuleOperations.js"
+        "src/comments/modules/CommentModuleOperations.js"
       ]
     },
     {
-      "name": "Syntax src/CommentModuleRules.js",
+      "name": "Syntax src/comments/modules/CommentModuleRules.js",
       "argv": [
         "node",
         "--check",
-        "src/CommentModuleRules.js"
+        "src/comments/modules/CommentModuleRules.js"
       ]
     },
     {
-      "name": "Syntax src/CommentModuleStore.js",
+      "name": "Syntax src/comments/modules/CommentModuleStore.js",
       "argv": [
         "node",
         "--check",
-        "src/CommentModuleStore.js"
+        "src/comments/modules/CommentModuleStore.js"
       ]
     },
     {
-      "name": "Syntax src/CommentMoveController.js",
+      "name": "Syntax src/comments/move/CommentMoveController.js",
       "argv": [
         "node",
         "--check",
-        "src/CommentMoveController.js"
+        "src/comments/move/CommentMoveController.js"
       ]
     },
     {
-      "name": "Syntax src/CommentMoveGesture.js",
+      "name": "Syntax src/comments/move/CommentMoveGesture.js",
       "argv": [
         "node",
         "--check",
-        "src/CommentMoveGesture.js"
+        "src/comments/move/CommentMoveGesture.js"
       ]
     },
     {
-      "name": "Syntax src/CommentMoveViews.js",
+      "name": "Syntax src/comments/move/CommentMoveViews.js",
       "argv": [
         "node",
         "--check",
-        "src/CommentMoveViews.js"
+        "src/comments/move/CommentMoveViews.js"
       ]
     },
     {
-      "name": "Syntax src/CommentMutations.js",
+      "name": "Syntax src/comments/editing/CommentMutations.js",
       "argv": [
         "node",
         "--check",
-        "src/CommentMutations.js"
+        "src/comments/editing/CommentMutations.js"
       ]
     },
     {
-      "name": "Syntax src/CommentWorkflowMenu.js",
+      "name": "Syntax src/workflows/CommentWorkflowMenu.js",
       "argv": [
         "node",
         "--check",
-        "src/CommentWorkflowMenu.js"
+        "src/workflows/CommentWorkflowMenu.js"
       ]
     },
     {
-      "name": "Syntax src/CommentWorkflowRegistry.js",
+      "name": "Syntax src/workflows/CommentWorkflowRegistry.js",
       "argv": [
         "node",
         "--check",
-        "src/CommentWorkflowRegistry.js"
+        "src/workflows/CommentWorkflowRegistry.js"
       ]
     },
     {
-      "name": "Syntax src/CommentWorkflowRunner.js",
+      "name": "Syntax src/workflows/CommentWorkflowRunner.js",
       "argv": [
         "node",
         "--check",
-        "src/CommentWorkflowRunner.js"
+        "src/workflows/CommentWorkflowRunner.js"
       ]
     },
     {
-      "name": "Syntax src/CommentWorkflowStore.js",
+      "name": "Syntax src/workflows/CommentWorkflowStore.js",
       "argv": [
         "node",
         "--check",
-        "src/CommentWorkflowStore.js"
+        "src/workflows/CommentWorkflowStore.js"
       ]
     },
     {
-      "name": "Syntax src/DynamicCommentActions.js",
+      "name": "Syntax src/native-ui/DynamicCommentActions.js",
       "argv": [
         "node",
         "--check",
-        "src/DynamicCommentActions.js"
+        "src/native-ui/DynamicCommentActions.js"
       ]
     },
     {
-      "name": "Syntax src/ExternalCardEditor.js",
+      "name": "Syntax src/native-ui/ExternalCardEditor.js",
       "argv": [
         "node",
         "--check",
-        "src/ExternalCardEditor.js"
+        "src/native-ui/ExternalCardEditor.js"
       ]
     },
     {
-      "name": "Syntax src/FloatingControlLayout.js",
+      "name": "Syntax src/native-ui/FloatingControlLayout.js",
       "argv": [
         "node",
         "--check",
-        "src/FloatingControlLayout.js"
+        "src/native-ui/FloatingControlLayout.js"
       ]
     },
     {
-      "name": "Syntax src/HandwritingPreview.js",
+      "name": "Syntax src/quick-input/HandwritingPreview.js",
       "argv": [
         "node",
         "--check",
-        "src/HandwritingPreview.js"
+        "src/quick-input/HandwritingPreview.js"
       ]
     },
     {
-      "name": "Syntax src/MNCommentManagerAddon.js",
+      "name": "Syntax src/addon/MNCommentManagerAddon.js",
       "argv": [
         "node",
         "--check",
-        "src/MNCommentManagerAddon.js"
+        "src/addon/MNCommentManagerAddon.js"
       ]
     },
     {
-      "name": "Syntax src/PanelContentBounds.js",
+      "name": "Syntax src/bridge/PanelContentBounds.js",
       "argv": [
         "node",
         "--check",
-        "src/PanelContentBounds.js"
+        "src/bridge/PanelContentBounds.js"
       ]
     },
     {
-      "name": "Syntax src/QuickCommentController.js",
+      "name": "Syntax src/quick-input/QuickCommentController.js",
       "argv": [
         "node",
         "--check",
-        "src/QuickCommentController.js"
+        "src/quick-input/QuickCommentController.js"
       ]
     },
     {
-      "name": "Syntax src/UndoGroupingHelper.js",
+      "name": "Syntax src/comments/editing/UndoGroupingHelper.js",
       "argv": [
         "node",
         "--check",
-        "src/UndoGroupingHelper.js"
+        "src/comments/editing/UndoGroupingHelper.js"
       ]
     },
     {
-      "name": "Syntax src/WebBridgeCommands.js",
+      "name": "Syntax src/bridge/WebBridgeCommands.js",
       "argv": [
         "node",
         "--check",
-        "src/WebBridgeCommands.js"
+        "src/bridge/WebBridgeCommands.js"
       ]
     },
     {
-      "name": "Syntax src/WebDevServerConfig.js",
+      "name": "Syntax src/bridge/WebDevServerConfig.js",
       "argv": [
         "node",
         "--check",
-        "src/WebDevServerConfig.js"
+        "src/bridge/WebDevServerConfig.js"
       ]
     },
     {
-      "name": "Syntax src/WebPanelController.js",
+      "name": "Syntax src/bridge/WebPanelController.js",
       "argv": [
         "node",
         "--check",
-        "src/WebPanelController.js"
+        "src/bridge/WebPanelController.js"
       ]
     },
     {
@@ -1541,11 +1541,11 @@
       ]
     },
     {
-      "name": "Syntax src/NativeQuickCommentController.js",
+      "name": "Syntax src/quick-input/NativeQuickCommentController.js",
       "argv": [
         "node",
         "--check",
-        "src/NativeQuickCommentController.js"
+        "src/quick-input/NativeQuickCommentController.js"
       ]
     },
     {
@@ -1579,11 +1579,11 @@
       ]
     },
     {
-      "name": "Syntax src/CommentActionUI.js",
+      "name": "Syntax src/native-ui/CommentActionUI.js",
       "argv": [
         "node",
         "--check",
-        "src/CommentActionUI.js"
+        "src/native-ui/CommentActionUI.js"
       ]
     },
     {
@@ -1721,19 +1721,19 @@
       ]
     },
     {
-      "name": "Syntax src/RichCommentLifecycle.js",
+      "name": "Syntax src/comments/editing/RichCommentLifecycle.js",
       "argv": [
         "node",
         "--check",
-        "src/RichCommentLifecycle.js"
+        "src/comments/editing/RichCommentLifecycle.js"
       ]
     },
     {
-      "name": "Syntax src/CommentMarkdown.js",
+      "name": "Syntax src/comments/editing/CommentMarkdown.js",
       "argv": [
         "node",
         "--check",
-        "src/CommentMarkdown.js"
+        "src/comments/editing/CommentMarkdown.js"
       ]
     },
     {

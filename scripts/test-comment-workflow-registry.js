@@ -1,6 +1,6 @@
+const { runtimePath } = require("./support/runtime-paths");
 const assert = require("assert");
 const fs = require("fs");
-const path = require("path");
 const vm = require("vm");
 
 const queuedRun = () => ({ changed: 1 });
@@ -31,7 +31,7 @@ const context = {
 };
 vm.createContext(context);
 vm.runInContext(
-  fs.readFileSync(path.join(__dirname, "..", "src", "CommentWorkflowRegistry.js"), "utf8"),
+  fs.readFileSync(runtimePath("CommentWorkflowRegistry.js"), "utf8"),
   context,
   { filename: "CommentWorkflowRegistry.js" },
 );

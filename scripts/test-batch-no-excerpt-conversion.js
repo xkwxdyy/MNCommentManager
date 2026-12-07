@@ -1,3 +1,4 @@
+const { runtimePath } = require("./support/runtime-paths");
 const assert = require("assert");
 const fs = require("fs");
 const path = require("path");
@@ -5,12 +6,12 @@ const vm = require("vm");
 
 const rootDir = path.join(__dirname, "..");
 const sourceRoot = process.argv[2] || path.join(rootDir, "src");
-const commentDataSource = fs.readFileSync(path.join(sourceRoot, "CommentData.js"), "utf8");
-const mutationsSource = fs.readFileSync(path.join(sourceRoot, "CommentMutations.js"), "utf8");
-const batchActionsSource = fs.readFileSync(path.join(rootDir, "src/BatchCommentActions.js"), "utf8");
-const dynamicActionsSource = fs.readFileSync(path.join(rootDir, "src/DynamicCommentActions.js"), "utf8");
-const addonSource = fs.readFileSync(path.join(rootDir, "src/MNCommentManagerAddon.js"), "utf8");
-const bridgeSource = fs.readFileSync(path.join(sourceRoot, "WebBridgeCommands.js"), "utf8");
+const commentDataSource = fs.readFileSync(runtimePath("CommentData.js", sourceRoot), "utf8");
+const mutationsSource = fs.readFileSync(runtimePath("CommentMutations.js", sourceRoot), "utf8");
+const batchActionsSource = fs.readFileSync(runtimePath("BatchCommentActions.js"), "utf8");
+const dynamicActionsSource = fs.readFileSync(runtimePath("DynamicCommentActions.js"), "utf8");
+const addonSource = fs.readFileSync(runtimePath("MNCommentManagerAddon.js"), "utf8");
+const bridgeSource = fs.readFileSync(runtimePath("WebBridgeCommands.js", sourceRoot), "utf8");
 const webAppSource = fs.readFileSync(path.join(rootDir, "web/src/App.jsx"), "utf8");
 
 const ids = {
@@ -232,10 +233,10 @@ const context = {
 const addonWindow = { id: "addon-window" };
 
 vm.createContext(context);
-vm.runInContext(fs.readFileSync(path.join(sourceRoot, "NoteAccess.js"), "utf8"), context);
-vm.runInContext(fs.readFileSync(path.join(sourceRoot, "CommentFoldState.js"), "utf8"), context);
+vm.runInContext(fs.readFileSync(runtimePath("NoteAccess.js", sourceRoot), "utf8"), context);
+vm.runInContext(fs.readFileSync(runtimePath("CommentFoldState.js", sourceRoot), "utf8"), context);
 vm.runInContext(commentDataSource, context, { filename: "CommentData.js" });
-vm.runInContext(fs.readFileSync(path.join(sourceRoot, "RichCommentLifecycle.js"), "utf8"), context);
+vm.runInContext(fs.readFileSync(runtimePath("RichCommentLifecycle.js", sourceRoot), "utf8"), context);
 vm.runInContext(mutationsSource, context, { filename: "CommentMutations.js" });
 
 assert.throws(
@@ -864,7 +865,7 @@ assert(batchActionsSource.includes('"runBatchConvertToNoExcerpt:"'));
 assert(addonSource.includes("runBatchConvertToNoExcerpt: async function"));
 assert(dynamicActionsSource.includes('__MN_COMMENT_WORKFLOW_MENU__.buildItems(addon, context, "single", "root")'));
 const workflowContext = vm.createContext({});
-vm.runInContext(fs.readFileSync(path.join(sourceRoot, "CommentWorkflowStore.js"), "utf8"), workflowContext);
+vm.runInContext(fs.readFileSync(runtimePath("CommentWorkflowStore.js", sourceRoot), "utf8"), workflowContext);
 assert(workflowContext.__MN_COMMENT_WORKFLOW_STORE__.templates().some((workflow) =>
   ["single", "both"].includes(workflow.scope) && workflow.steps.some((step) => step.actionId === "convertNotesToNoExcerpt")),
 "single-card conversion must remain reachable through the editable default workflows");
@@ -887,7 +888,7 @@ assert(webAppSource.includes('runCommand("updateLinkCommentFromClipboard"'));
 console.log("batch no-excerpt conversion tests passed");
 
 // Converting the edited card must update its pinned session before the next button request.
-vm.runInContext(fs.readFileSync(path.join(sourceRoot, 'ExternalCardEditor.js'), 'utf8'), context);
+vm.runInContext(fs.readFileSync(runtimePath('ExternalCardEditor.js', sourceRoot), 'utf8'), context);
 vm.runInContext(bridgeSource, context);
 const editorApi = context.__MN_CARD_EDITOR_MNCommentManagerAddon;
 const commands = context.__MN_WEB_BRIDGE_COMMANDS_MNCommentManagerAddon.commands;

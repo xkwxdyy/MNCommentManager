@@ -1,3 +1,4 @@
+const { runtimePath } = require("./support/runtime-paths");
 const assert = require('node:assert/strict');
 const test = require('node:test');
 const fs = require('node:fs');
@@ -26,7 +27,7 @@ function setup() {
     __MN_COMMENT_DATA__:{getWrappedNoteById: id=>registry.get(id), getNoteSnapshot: note=>({noteId:note.noteId})},
     __MN_NOTE_ACCESS_MNCommentManagerAddon:{parentId:()=>'',siblingIndex:()=>-1}, __MN_COMMENT_WORKFLOW_STORE__:{get:()=>null}});
   for (const file of ['CommentMutations','CommentWorkflowRegistry','CommentWorkflowRunner','BatchCommentActions']) {
-    vm.runInContext(fs.readFileSync(path.join(runtime, file + '.js'), 'utf8'), ctx);
+    vm.runInContext(fs.readFileSync(runtimePath(file + '.js', runtime), 'utf8'), ctx);
   }
   const a = card('A', '标题 A'), b = card('B', '标题 B');
   const addon = {batchCommentContext: {token:'test',notes:[a,b]}};

@@ -33,7 +33,8 @@ def main():
     version = subprocess.run(['node', '--version'], capture_output=True, text=True, check=True).stdout.strip()
     if not version.startswith('v24.'):
         parser.error('Node 24 is required')
-    inputs = [root / 'package.json', root / 'pnpm-lock.yaml', root / 'src/mnaddon.json']
+    inputs = [root / 'package.json', root / 'pnpm-lock.yaml', root / 'src/mnaddon.json',
+              root / 'build/payload.json', root / 'build/payload-policy.json']
     original = {str(path.relative_to(root)): sha(path) for path in inputs}
     package = json.loads(inputs[0].read_text())
     manifest = json.loads(inputs[2].read_text())
@@ -44,9 +45,10 @@ def main():
         raise ValueError('Install the locked dependencies with lifecycle scripts disabled first')
     spec = importlib.util.spec_from_file_location('candidate_validation', root / 'ci/validate-candidate.py')
     validator = importlib.util.module_from_spec(spec); spec.loader.exec_module(validator)
+    validator.payload_targets(root)
     with tempfile.TemporaryDirectory(prefix='mncommentmanager-candidate-') as temporary:
         staging = Path(temporary)
-        for name in ('src', 'web', 'scripts', 'assets', 'images', 'patches'):
+        for name in ('src', 'web', 'scripts', 'build', 'assets', 'images', 'patches'):
             if (root / name).is_dir():
                 shutil.copytree(root / name, staging / name, ignore=protected, symlinks=False)
         for path in inputs[:2]:

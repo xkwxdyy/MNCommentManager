@@ -1,9 +1,8 @@
+const { runtimePath } = require("./support/runtime-paths");
 const assert = require("assert");
 const fs = require("fs");
-const path = require("path");
 const vm = require("vm");
 
-const sourceDir = path.join(__dirname, "..", "src");
 const calls = [];
 const undoCalls = [];
 const confirmations = [];
@@ -48,14 +47,14 @@ const context = {
   },
 };
 vm.createContext(context);
-vm.runInContext(fs.readFileSync(path.join(sourceDir, "NoteAccess.js"), "utf8"), context);
+vm.runInContext(fs.readFileSync(runtimePath("NoteAccess.js"), "utf8"), context);
 vm.runInContext(
-  fs.readFileSync(path.join(sourceDir, "CommentWorkflowRegistry.js"), "utf8"),
+  fs.readFileSync(runtimePath("CommentWorkflowRegistry.js"), "utf8"),
   context,
   { filename: "CommentWorkflowRegistry.js" },
 );
 vm.runInContext(
-  fs.readFileSync(path.join(sourceDir, "CommentWorkflowRunner.js"), "utf8"),
+  fs.readFileSync(runtimePath("CommentWorkflowRunner.js"), "utf8"),
   context,
   { filename: "CommentWorkflowRunner.js" },
 );
@@ -182,7 +181,7 @@ workflows.set(workflow.id, workflow);
       index, text: `comment-${index}`, capabilities: { canMergeText: true, canCopyText: true },
     })),
   });
-  vm.runInContext(fs.readFileSync(path.join(sourceDir, "CommentBatchEditor.js"), "utf8"), context);
+  vm.runInContext(fs.readFileSync(runtimePath("CommentBatchEditor.js"), "utf8"), context);
   for (const partial of [false, true]) {
     calls.length = 0;
     const mergeAddon = { batchCommentContext: { token: "merge-token", notes: [notes.A, notes.B] } };

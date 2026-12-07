@@ -1,3 +1,4 @@
+const { runtimePath } = require("./support/runtime-paths");
 const assert = require("assert");
 const fs = require("fs");
 const path = require("path");
@@ -66,7 +67,7 @@ const context = {
 
 vm.createContext(context);
 vm.runInContext(
-  fs.readFileSync(path.join(__dirname, "..", "src", "CommentWorkflowStore.js"), "utf8"),
+  fs.readFileSync(runtimePath("CommentWorkflowStore.js"), "utf8"),
   context,
   { filename: "CommentWorkflowStore.js" },
 );
