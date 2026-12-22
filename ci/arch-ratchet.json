@@ -11,5 +11,20 @@
     "scripts/test-batch-no-excerpt-conversion.js": 1063,
     "scripts/test-comment-move-integration.js": 904
   },
-  "rootMnaddonCap": 0
+  "rootMnaddonCap": 0,
+  "publicLeakBaselineFiles": [
+    ".agents/skills/git-commit-changelog/SKILL.md",
+    ".agents/skills/mn-release/SKILL.md",
+    ".agents/skills/mn-release/references/cloud-release.md",
+    ".claude/skills/git-commit-changelog/SKILL.md",
+    ".claude/skills/mn-release/SKILL.md",
+    ".codex/config.toml",
+    ".codex/skills/github-issue-tracker/SKILL.md",
+    ".gitignore",
+    "AGENTS.md",
+    "Resources/releases/v0.1.29/preparation.json",
+    "ci/test-build-payload-export.js",
+    "docs/archive/resources/comment-move-integration/bridge-guide.md",
+    "docs/archive/resources/quick-input/implementation-and-validation.md"
+  ]
 }
