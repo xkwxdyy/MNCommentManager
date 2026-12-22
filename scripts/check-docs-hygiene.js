@@ -6,6 +6,7 @@ const path = require('path');
 
 const ROOT_MD_ALLOWLIST = new Set([
   'AGENTS.md',
+  'ARCHITECTURE.md',
   'CLAUDE.md',
   'README.md',
   'DESIGN.md',
@@ -25,6 +26,7 @@ function collectActiveDocs(repoRoot) {
   const files = [];
   for (const name of [
     'AGENTS.md',
+    'ARCHITECTURE.md',
     'README.md',
     'DESIGN.md',
   ]) {
