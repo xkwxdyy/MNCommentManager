@@ -1,0 +1,7 @@
+node_modules
+dist
+artifacts
+src/web-dist
+web/src/generated
+.tmp
+docs/archive

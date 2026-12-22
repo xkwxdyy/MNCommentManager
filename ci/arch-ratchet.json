@@ -1,0 +1,15 @@
+{
+  "godfiles": {
+    "src/comments/editing/CommentMutations.js": 2791,
+    "src/native-ui/DynamicCommentActions.js": 976,
+    "src/native-ui/BatchCommentActions.js": 1128,
+    "src/bridge/WebPanelController.js": 891,
+    "web/src/App.dialogs.test.jsx": 814,
+    "web/src/styles.css": 3974,
+    "web/src/App.jsx": 5755,
+    "web/src/components/PanelControls.css": 1575,
+    "scripts/test-batch-no-excerpt-conversion.js": 1063,
+    "scripts/test-comment-move-integration.js": 904
+  },
+  "rootMnaddonCap": 0
+}
