@@ -4,7 +4,8 @@ const path = require("node:path");
 const vm = require("node:vm");
 
 const root = path.resolve(__dirname, "..");
-const source = fs.readFileSync(path.join(root, "web/src/App.jsx"), "utf8");
+const source = fs.readFileSync(path.join(__dirname, "../web/src/lib/panelInteraction.js"), "utf8") + "\n" +
+  fs.readFileSync(path.join(root, "web/src/App.jsx"), "utf8");
 const mainSource = fs.readFileSync(path.join(root, "web/src/main.jsx"), "utf8");
 
 function matchingBrace(text, openIndex) {

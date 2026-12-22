@@ -7,7 +7,8 @@ const vm = require("vm");
 const root = path.join(__dirname, "..");
 const appPath = path.join(root, "web", "src", "App.jsx");
 const stylesPath = path.join(root, "web", "src", "styles.css");
-const source = fs.readFileSync(appPath, "utf8");
+const source = fs.readFileSync(path.join(__dirname, "../web/src/lib/batchFeedback.js"), "utf8") + "\n" +
+  fs.readFileSync(appPath, "utf8");
 const styles = fs.readFileSync(stylesPath, "utf8");
 
 function matchingBrace(text, openIndex) {
