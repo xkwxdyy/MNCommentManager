@@ -1,3 +1,4 @@
+import { previewHandwriting } from "./handwritingPreview.mjs";
 import { plainText } from "./commentModules.mjs";
 
 const TYPE_META = {
@@ -99,7 +100,11 @@ function normalizeImageSource(comment) {
 function getCommentMediaSources(comment) {
   const sources = [];
   const imageSource = normalizeImageSource(comment);
-  const drawingSource = String(comment?.drawingPreviewDataURI || "").trim();
+  let drawingSource = String(comment?.drawingPreviewDataURI || "").trim();
+  if (!drawingSource && comment?.type === "drawingComment" && comment.drawingWrdBase64) {
+    const preview = previewHandwriting(comment.drawingWrdBase64);
+    if (preview.ok) drawingSource = preview.src;
+  }
   if (imageSource) sources.push({ key: "image", src: imageSource, alt: `评论 #${comment.index}` });
   if (drawingSource && drawingSource !== imageSource) {
     sources.push({ key: "drawing", src: drawingSource, alt: `评论 #${comment.index} 的手写预览` });

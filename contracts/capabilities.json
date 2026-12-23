@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "addonId": "marginnote.extension.mncommentmanager",
+  "contractVersion": 1,
+  "marginnote_version_min": "4.2.3",
+  "ipcSha256": "4b76fc7ced422f3384536d716ad9e17c49d39fdf4e3cb97344469e044264257f",
+  "panel": "web-dist/handwriting/index.html",
+  "events": [
+    "practice",
+    "comments"
+  ],
+  "bridgeRpc": [
+    "getCurrentNoteComments",
+    "getFormatBrushPreview"
+  ],
+  "broadcastActions": [],
+  "urlSchemes": [
+    "app://",
+    "mnaddon://bridge?payload="
+  ],
+  "web": {
+    "handwritingPreview": {
+      "readOnly": true,
+      "input": [
+        "Uint8Array",
+        "base64"
+      ],
+      "format": "wrd-v0-flags7",
+      "output": "monochrome-svg-data-uri",
+      "limits": {
+        "bytes": 524288,
+        "strokes": 512,
+        "points": 16384,
+        "fields": 20000,
+        "side": 2048,
+        "pixels": 2097152
+      }
+    }
+  }
+}

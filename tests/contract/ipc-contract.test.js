@@ -26,3 +26,11 @@ for (const command of contract.bridgeRpc) {
 assert.equal(contract.vendorMNUtils, false);
 assert.deepEqual(fs.globSync("src/vendor/{mnutils,mnnote}.js"), []);
 assert.doesNotMatch(read("src/main.js"), /vendor\/(?:mnutils|mnnote)/i);
+
+const capabilities = require("../../scripts/capabilities.js");
+const actual = read("contracts/capabilities.json");
+capabilities.check(actual);
+assert.ok(Buffer.byteLength(actual) < 4096);
+assert.throws(() => capabilities.check(actual.replace('"readOnly": true', '"readOnly": false')), /capabilities.json drift/);
+assert.throws(() => capabilities.check(actual, { ...contract, bridgeRpc: [] }), /capabilities.json drift/);
+assert.throws(() => capabilities.check(actual, { ...contract, frozenLegacy: [] }), /capabilities.json drift/);
