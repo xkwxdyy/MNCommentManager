@@ -18,7 +18,7 @@ import WorkflowParameters from "./components/WorkflowParameters";
 import { CommentFoldButton, CommentFoldStatus, CommentFoldToolbar, CollapsedCommentPreview } from "./components/CommentFoldControls";
 import SelectionActionsPanel from "./components/SelectionActionsPanel";
 import { ModuleCommentList, ModuleSettingsDialog } from "./components/CommentModules";
-import { buildModules, effectiveSettings, excerptMoveSignature, plainText, structureSignature, validateSettings } from "./lib/commentModules.mjs";
+import { buildModules, effectiveSettings, excerptMoveSignature, structureSignature, validateSettings } from "./lib/commentModules.mjs";
 import {
   getMoveState,
   getVirtualPositionForComment,

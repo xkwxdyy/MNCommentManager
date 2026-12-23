@@ -41,9 +41,17 @@ const checks = [
 if (!process.argv.includes("--fast")) {
   checks.push(...native.map(file => [file]), ["node_modules/vitest/vitest.mjs", "run", "--maxWorkers=2", ...ui]);
 }
+const failures = [];
 for (const args of checks) {
   console.log("Check:", ...args);
   const result = spawnSync(process.execPath, args, { stdio: "inherit", env: { ...process.env, CI: "true" } });
-  if (result.error) throw result.error;
-  if (result.status !== 0) process.exitCode = 1;
+  if (result.error || result.status !== 0) {
+    const reason = result.error?.message ?? result.signal ?? `exit ${result.status}`;
+    failures.push(`${args.join(" ")} (${reason})`);
+  }
+}
+if (failures.length) {
+  console.error(`Failed checks (${failures.length}/${checks.length}):`);
+  for (const failure of failures) console.error("-", failure);
+  process.exitCode = 1;
 }

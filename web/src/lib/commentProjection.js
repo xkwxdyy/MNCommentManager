@@ -151,18 +151,6 @@ function anySelectedCan(comments, capability) {
   return comments.some((comment) => canComment(comment, capability));
 }
 
-function getSelectionHint(comments) {
-  if (comments.length === 0) return "尚未选择";
-  const textCount = comments.filter((comment) => canComment(comment, "canCopyText")).length;
-  const imageCount = comments.filter((comment) => canComment(comment, "canCopyImage")).length;
-  const linkCount = comments.filter((comment) => canComment(comment, "canFocusLink")).length;
-  const parts = [`${comments.length} 条`];
-  if (textCount) parts.push(`${textCount} 文本`);
-  if (imageCount) parts.push(`${imageCount} 图片`);
-  if (linkCount) parts.push(`${linkCount} 链接`);
-  return parts.join(" / ");
-}
-
 function sortedSetValues(set) {
   return Array.from(set).sort((a, b) => a - b);
 }
