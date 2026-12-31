@@ -10,8 +10,8 @@ const required = ['main.js', 'MNCommentManagerAddon.js', 'CommentData.js', 'Quic
   'web-dist/index.html', 'web-dist/assets/app.js', 'web-dist/assets/app.css', 'web-dist/quick-comment.html',
   'web-dist/quick-assets/quick-comment.js', 'web-dist/quick-assets/quick-comment.css', 'web-dist/handwriting/index.html', 'web-dist/handwriting/open.js'];
 function harness() {
-  const files = new Map(), dirs = new Set([main]), prefs = {}, calls = [], timers = [], hud = [];
-  let failNetwork = false, failMove = false, failPostValidation = false, failDownloadWrite = false;
+  const files = new Map(), dirs = new Set([main]), prefs = {}, calls = [], callOptions = [], timers = [], hud = [];
+  let failNetwork = false, failMove = false, failPostValidation = false, failDownloadWrite = false, failUnzip = false;
   let remote = { id: 'mncommentmanager', addonid: id, version: '0.1.30', channel: 'stable', filename: 'mn-comment-manager-v0.1.30.mnaddon', url: 'https://downloads.example/mn-comment-manager-v0.1.30.mnaddon' };
   let archiveMeta = { addonid: id, version: '0.1.30', panel: 'web-dist/handwriting/index.html' }, archiveMissing = '';
   const put = (p, v) => files.set(p, String(v));
@@ -43,22 +43,24 @@ function harness() {
     NSUserDefaults: { standardUserDefaults: () => ({ objectForKey: k => prefs[k], setObjectForKey: (v, k) => { prefs[k] = v; } }) },
     Application: { sharedInstance: () => ({ tempPath: '/tmp', documentPath: '/documents', showHUD: (...args) => hud.push(args) }) },
     NSTimer: { scheduledTimerWithTimeInterval: (s, repeat, fn) => { assert.equal(repeat, false); timers.push(fn); } },
-    MNConnection: { async fetchDev(url) {
+    MNConnection: { async fetchDev(url, options) {
       calls.push(url);
+      callOptions.push({ url, options });
       if (failNetwork) throw new Error('offline');
       if (url.includes('/update/mncommentmanager_changelog.json')) return { ok: true, text: async () => JSON.stringify({ id: 'mncommentmanager', entries: [{ version: '0.1.30', items: [{ zh: '测试' }] }] }) };
       if (url.includes('/update/mncommentmanager.json')) return { ok: true, text: async () => JSON.stringify(remote) };
       return { ok: true, body: nativeData('zip bytes') };
     } },
-    ZipArchive: { unzipFileAtPathToDestination(archive, stage) { seed(stage, archiveMeta, archiveMissing); return true; } },
+    ZipArchive: { unzipFileAtPathToDestination(archive, stage) { if (failUnzip) return false; seed(stage, archiveMeta, archiveMissing); return true; } },
   };
   vm.createContext(ctx); vm.runInContext(source, ctx);
   const api = ctx.__MN_UPDATER_MNCommentManagerAddon; api.init(main);
-  return { api, files, dirs, prefs, calls, timers, ctx, hud,
+  return { api, files, dirs, prefs, calls, callOptions, timers, ctx, hud,
     set remote(v) { remote = { ...remote, ...v }; },
     set archive(v) { archiveMeta = v; }, set missing(v) { archiveMissing = v; },
     set failNetwork(v) { failNetwork = v; }, set failMove(v) { failMove = v; },
     set failPostValidation(v) { failPostValidation = v; }, set failDownloadWrite(v) { failDownloadWrite = v; },
+    set failUnzip(v) { failUnzip = v; },
   };
 }
 
@@ -190,4 +192,113 @@ test('cold notification module never initializes a view or falls back to a succe
   h.ctx.MNNotification = { simple: () => { sent++; } };
   h.api.start({ mainPath: main }); h.timers.shift()(); await h.api.check();
   assert.equal(sent, 0); assert.equal(h.hud.length, 0);
+});
+
+test('explicit download URL never appends fabricated manifest-base mnaddon fallback', async () => {
+  const h = harness();
+  const state = await h.api.check();
+  assert.deepEqual(Array.from(state.result.candidates), ['https://downloads.example/mn-comment-manager-v0.1.30.mnaddon']);
+  assert.equal(state.result.candidates.some(url => url.includes('/update/mn-comment-manager-')), false);
+});
+
+test('binary download sets explicit timeout and Accept */* while manifest keeps short timeout', async () => {
+  const h = harness();
+  await h.api.check();
+  const state = await h.api.install({ version: '0.1.30' });
+  assert.equal(state.phase, 'installed');
+  const manifestCall = h.callOptions.find(item => item.url.includes('/update/mncommentmanager.json'));
+  const binaryCall = h.callOptions.find(item => item.url === 'https://downloads.example/mn-comment-manager-v0.1.30.mnaddon');
+  assert.equal(manifestCall.options.timeout, 15);
+  assert.ok(binaryCall.options.timeout >= 60);
+  assert.equal(binaryCall.options.headers.Accept, '*/*');
+});
+
+test('request recognizes both status and statusCode and preserves res.error when status is 0', async () => {
+  for (const response of [
+    { ok: false, status: 404 },
+    { ok: false, statusCode: 410 },
+    { ok: false, status: 0, error: 'The request timed out.' },
+    { ok: false, status: 0, error: { localizedDescription: () => '连接已中断' } },
+  ]) {
+    const h = harness(), original = h.ctx.MNConnection.fetchDev;
+    await h.api.check();
+    h.ctx.MNConnection.fetchDev = async (url, options) => url.endsWith('.mnaddon') ? response : original(url, options);
+    const state = await h.api.install({ version: '0.1.30' });
+    assert.equal(state.phase, 'error');
+    if (response.status || response.statusCode) {
+      assert.match(state.message, new RegExp('HTTP ' + (response.status || response.statusCode)));
+    } else if (typeof response.error === 'string') {
+      assert.match(state.message, /The request timed out\./);
+    } else {
+      assert.match(state.message, /连接已中断/);
+    }
+  }
+});
+
+test('local save, unzip and validation failures after download never fall back to secondary candidate URLs', async () => {
+  for (const mode of ['write', 'unzip', 'assets']) {
+    const h = harness();
+    h.remote = {
+      url: 'https://primary.example/mn-comment-manager-v0.1.30.mnaddon',
+      backUpUrl: 'https://backup.example/mn-comment-manager-v0.1.30.mnaddon',
+    };
+    await h.api.check();
+    if (mode === 'write') h.failDownloadWrite = true;
+    if (mode === 'unzip') h.failUnzip = true;
+    if (mode === 'assets') h.missing = 'web-dist/assets/app.js';
+    const state = await h.api.install({ version: '0.1.30' });
+    assert.equal(state.phase, 'error', mode);
+    const downloadCalls = h.calls.filter(url => url.endsWith('.mnaddon'));
+    assert.deepEqual(downloadCalls, ['https://primary.example/mn-comment-manager-v0.1.30.mnaddon'], mode);
+    if (mode === 'write') assert.match(state.message, /保存失败/);
+    if (mode === 'unzip') assert.match(state.message, /解压失败/);
+    if (mode === 'assets') assert.match(state.message, /web-dist\/assets\/app\.js/);
+  }
+});
+
+test('multi-candidate download failure preserves primary candidate error instead of fallback 404', async () => {
+  const h = harness(), original = h.ctx.MNConnection.fetchDev;
+  h.remote = {
+    url: 'https://primary.example/mn-comment-manager-v0.1.30.mnaddon',
+    backUpUrl: 'https://backup.example/mn-comment-manager-v0.1.30.mnaddon',
+  };
+  await h.api.check();
+  h.ctx.MNConnection.fetchDev = async (url, options) => {
+    if (url.startsWith('https://primary.example/')) return { ok: false, status: 0, error: 'The request timed out.' };
+    if (url.startsWith('https://backup.example/')) return { ok: false, status: 404 };
+    return original(url, options);
+  };
+  const state = await h.api.install({ version: '0.1.30' });
+  assert.equal(state.phase, 'error');
+  assert.match(state.message, /The request timed out\./);
+  assert.doesNotMatch(state.message, /HTTP 404/);
+});
+
+test('download falls back to secondary candidate when primary download fails and secondary succeeds', async () => {
+  const h = harness(), original = h.ctx.MNConnection.fetchDev;
+  h.remote = {
+    url: 'https://primary.example/mn-comment-manager-v0.1.30.mnaddon',
+    backUpUrl: 'https://backup.example/mn-comment-manager-v0.1.30.mnaddon',
+  };
+  await h.api.check();
+  h.ctx.MNConnection.fetchDev = async (url, options) => {
+    if (url.startsWith('https://primary.example/')) return { ok: false, status: 0, error: 'The request timed out.' };
+    return original(url, options);
+  };
+  const state = await h.api.install({ version: '0.1.30' });
+  assert.equal(state.phase, 'installed');
+  assert.equal(state.installedVersion, '0.1.30');
+});
+
+test('manifest source failure preserves primary source error when both bases fail', async () => {
+  const h = harness();
+  h.files.delete(main + '/update-fallback/mncommentmanager.json');
+  h.ctx.MNConnection.fetchDev = async url => {
+    if (url.startsWith('https://api.')) return { ok: false, status: 0, error: 'The request timed out.' };
+    return { ok: false, status: 404 };
+  };
+  const state = await h.api.check();
+  assert.equal(state.phase, 'error');
+  assert.match(state.message, /The request timed out\./);
+  assert.doesNotMatch(state.message, /HTTP 404/);
 });

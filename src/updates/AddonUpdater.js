@@ -68,18 +68,35 @@ var __MN_UPDATER_MNCommentManagerAddon = (function () {
     return { version, filename, candidates: Array.from(new Set(candidates)) };
   }
 
+  function errorDetail(error) {
+    if (!error) return "";
+    if (typeof error === "string") return error.trim();
+    if (typeof error.localizedDescription === "function") {
+      try { return String(error.localizedDescription() || "").trim(); } catch (_) {}
+    }
+    if (typeof error.localizedDescription === "string" && error.localizedDescription.trim()) return error.localizedDescription.trim();
+    if (typeof error.message === "string" && error.message.trim()) return error.message.trim();
+    const text = String(error).trim();
+    return text === "[object Object]" ? "" : text;
+  }
+
   async function request(url, binary) {
     const owner = typeof MNUtil !== "undefined" && typeof MNUtil.fetch === "function" ? MNUtil
       : (typeof MNConnection !== "undefined" ? MNConnection : null);
     if (!owner) throw new Error("MN Utils 网络模块尚未就绪");
     const method = typeof owner.fetchDev === "function" ? owner.fetchDev : owner.fetch;
     if (typeof method !== "function") throw new Error("MN Utils 网络模块不可用");
+    const headers = binary
+      ? { "Cache-Control": "no-cache", "Accept-Encoding": "identity", "Accept": "*/*" }
+      : { "Cache-Control": "no-cache", "Accept-Encoding": "identity" };
     const response = await method.call(owner, url, {
-      method: "GET", timeout: binary ? 180 : 15,
-      headers: { "Cache-Control": "no-cache", "Accept-Encoding": "identity" },
+      method: "GET", timeout: binary ? 180 : 15, headers,
     });
-    const status = Number(response && (response.status || response.statusCode)) || 0;
-    if (!response || response.ok === false || response.error || status >= 400) throw new Error("网络请求失败" + (status ? "（HTTP " + status + "）" : ""));
+    const status = Number(response && (response.statusCode || response.status)) || 0;
+    if (!response || response.ok === false || response.error || status >= 400) {
+      const detail = status ? "HTTP " + status : errorDetail(response && response.error);
+      throw new Error("网络请求失败" + (detail ? "（" + detail + "）" : ""));
+    }
     const data = response.body !== undefined ? response.body : response.data !== undefined ? response.data : response;
     if (binary) {
       if (!data || typeof data.writeToFileAtomically !== "function") throw new Error("下载内容不是安装包");
@@ -91,16 +108,20 @@ var __MN_UPDATER_MNCommentManagerAddon = (function () {
   }
 
   async function fromSources(filename, validate) {
-    let failure;
+    let primaryFailure, failure;
     for (const base of BASES) {
       try {
         const data = await request(base + filename + "?t=" + Date.now(), false);
         return { data: validate(data), source: base + filename, offline: false };
-      } catch (error) { failure = error; }
+      } catch (error) {
+        if (!primaryFailure) primaryFailure = error;
+        failure = error;
+      }
     }
+    const reported = primaryFailure || failure;
     try {
-      return { data: validate(readJSON(mainPath + "/update-fallback/" + filename)), source: "包内离线资料", offline: true, error: String(failure && failure.message || failure) };
-    } catch (_) { throw failure || new Error("更新资料不可用"); }
+      return { data: validate(readJSON(mainPath + "/update-fallback/" + filename)), source: "包内离线资料", offline: true, error: String(reported && reported.message || reported) };
+    } catch (_) { throw reported || new Error("更新资料不可用"); }
   }
 
   function getState() {
@@ -217,20 +238,24 @@ var __MN_UPDATER_MNCommentManagerAddon = (function () {
         if (!app.tempPath || !app.documentPath) throw new Error("MarginNote 更新目录不可用");
         const work = String(app.tempPath).replace(/\/+$/, "") + "/" + ADDON_ID + "/update-" + Date.now() + "-" + Math.random().toString(16).slice(2);
         ensureFolder(work);
-        let lastError, stage = "";
+        let primaryError, lastError, downloaded = null, downloadedIndex = -1;
         for (let i = 0; i < selected.candidates.length; i += 1) {
           try {
-            const data = await request(selected.candidates[i], true);
-            const archive = work + "/" + i + "-" + selected.filename;
-            if (!data.writeToFileAtomically(archive, true)) throw new Error("安装包保存失败");
-            stage = work + "/stage-" + i;
-            ensureFolder(stage);
-            if (!ZipArchive.unzipFileAtPathToDestination(archive, stage)) throw new Error("安装包解压失败");
-            validateDirectory(stage, selected.latestVersion);
+            downloaded = await request(selected.candidates[i], true);
+            downloadedIndex = i;
             break;
-          } catch (error) { lastError = error; stage = ""; }
+          } catch (error) {
+            if (i === 0) primaryError = error;
+            lastError = error;
+          }
         }
-        if (!stage) throw lastError || new Error("安装包下载失败");
+        if (!downloaded) throw primaryError || lastError || new Error("安装包下载失败");
+        const archive = work + "/" + downloadedIndex + "-" + selected.filename;
+        if (!downloaded.writeToFileAtomically(archive, true)) throw new Error("安装包保存失败");
+        const stage = work + "/stage-" + downloadedIndex;
+        ensureFolder(stage);
+        if (!ZipArchive.unzipFileAtPathToDestination(archive, stage)) throw new Error("安装包解压失败");
+        validateDirectory(stage, selected.latestVersion);
         const backup = installDirectory(stage, selected.latestVersion, work);
         installedVersion = selected.latestVersion;
         phase = "installed";
