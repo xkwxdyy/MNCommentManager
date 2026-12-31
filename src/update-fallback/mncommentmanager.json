@@ -2,12 +2,21 @@
   "id": "mncommentmanager",
   "addonid": "marginnote.extension.mncommentmanager",
   "title": "MN Comment Manager",
-  "version": "0.1.48",
+  "version": "0.1.49",
   "channel": "stable",
-  "url": "https://1826456163.cdn.123clouddisk.com/1826456163/MNCommentManager/mn-comment-manager-v0.1.48.mnaddon",
-  "filename": "mn-comment-manager-v0.1.48.mnaddon",
-  "updatedAt": "2026-11-29T13:08:06.680668+00:00",
+  "url": "https://1826456163.cdn.123clouddisk.com/1826456163/MNCommentManager/mn-comment-manager-v0.1.49.mnaddon",
+  "filename": "mn-comment-manager-v0.1.49.mnaddon",
+  "updatedAt": "2026-12-31T09:26:34.416349+00:00",
   "history": [
+    {
+      "version": "0.1.49",
+      "channel": "stable",
+      "url": "https://1826456163.cdn.123clouddisk.com/1826456163/MNCommentManager/mn-comment-manager-v0.1.49.mnaddon",
+      "filename": "mn-comment-manager-v0.1.49.mnaddon",
+      "updatedAt": "2026-12-31T09:26:34.416349+00:00",
+      "sha256": "4e63b536bb7acb01276158d51189ba4de4ff4223266425a3548bd9c4d3e68749",
+      "size": 890508
+    },
     {
       "version": "0.1.48",
       "channel": "stable",
@@ -317,6 +326,6 @@
     }
   ],
   "changelogUrl": "https://api.xkwxdyy.cn/update/mncommentmanager_changelog.json",
-  "sha256": "050acf70dbf0e914c857905967d864bf68b678954663f44d0de0408f2814d83d",
-  "size": 879075
+  "sha256": "4e63b536bb7acb01276158d51189ba4de4ff4223266425a3548bd9c4d3e68749",
+  "size": 890508
 }

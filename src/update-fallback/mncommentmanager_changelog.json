@@ -1,8 +1,31 @@
 {
   "id": "mncommentmanager",
   "title": "MN Comment Manager",
-  "updatedAt": "2026-11-29T13:08:06.680668+00:00",
+  "updatedAt": "2026-12-31T09:26:34.416349+00:00",
   "entries": [
+    {
+      "version": "0.1.49",
+      "channel": "stable",
+      "date": "2026-12-31",
+      "items": [
+        {
+          "zh": "评论设置按用途重新分组。配置工作流时，必填参数保持展开，执行前可以看清操作会影响哪些评论。",
+          "en": "Comment settings are grouped by task. Required workflow fields stay expanded, and you can see which comments an action will affect before running it."
+        },
+        {
+          "zh": "编辑时可以分辨草稿和已保存的内容。快捷输入说明列出了可用的输入方式。",
+          "en": "The editor distinguishes drafts from saved changes. Quick input help lists the available ways to enter comments."
+        },
+        {
+          "zh": "编辑、拖动和批量操作前会核对目标卡片、评论顺序和字段，减少误改。",
+          "en": "The plugin checks the target card, comment order and fields before edits, moves and batch actions to reduce unintended changes."
+        },
+        {
+          "zh": "发布前新增界面文案检查，帮助发现含糊的操作提示。",
+          "en": "A new pre-release check flags unclear interface text."
+        }
+      ]
+    },
     {
       "version": "0.1.48",
       "channel": "stable",
