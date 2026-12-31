@@ -44,16 +44,16 @@ var __MN_COMMENT_ACTION_UI_MNCommentManagerAddon = (function () {
       [/openCommentManager/, 'manager', '打开面板'], [/openBatchCommentEditor/, 'batch', '打开面板'], [/openSingleQuickInput/, 'add', '打开面板'],
       [/keepFirst|KeepFirst/, 'organize', '内容整理'], [/Html|html/, 'html', '内容整理'],
       [/NoExcerpt|convertFold|^convert$/, 'excerpt', '内容整理'], [/InvalidLink|clearInvalid|RemoveAllLink|removeAllLink|section.*links/, 'unlink', '链接处理'],
-      [/^delete$/, 'trash', '所选评论'], [/clearAllComments|ClearAllComments/, 'trash', '清空内容'], [/clearAllTitles|ClearAllTitles/, 'title', '清空内容'],
+      [/^delete$/, 'trash', '所选评论'], [/clearAllComments|ClearAllComments/, 'trash', '清空评论或标题'], [/clearAllTitles|ClearAllTitles/, 'title', '清空评论或标题'],
       [/^copy$/, 'copy', '所选评论'], [/^extract$/, 'extract', '所选评论'], [/^fold$/, 'fold', '所选评论'], [/^expand$/, 'expand', '所选评论'],
       [/^selectAll$/, 'select-all', '选择范围'], [/^clear$|selection/, 'clear', '选择范围'], [/WorkflowManager/, 'settings', '自动处理'], [/Workflow|workflow/, 'workflow', '自动处理']
     ];
     let found = rules.find(([pattern]) => pattern.test(String(action)));
     if (param.section === 'links' || /InvalidLinkMenu/.test(selector)) found = [null, 'unlink', '链接处理'];
     if (param.section === 'extension') found = [null, 'extension', '自动处理'];
-    const group = found ? found[2] : '自动处理', danger = group === '清空内容' || action === 'delete';
+    const group = found ? found[2] : '自动处理', danger = group === '清空评论或标题' || action === 'delete';
     // Only unchanged built-in template names are translated; user workflow names remain exact.
-    const aliases = { '转换 HTML 为 Markdown': 'HTML 评论转为 Markdown…', '转为非摘录版': '主摘录转为评论…', '去掉所有链接': '去掉所有卡片链接…', '清空所有评论': '清空评论…', '清空所有标题': '清空标题…', '评论快捷操作': '评论整理', '打开工作流管理器': '工作流管理器', '返回单选处理': '返回整卡操作', '返回评论批处理': '返回所选卡片操作' };
+    const aliases = { '转换 HTML 为 Markdown': 'HTML 评论转为 Markdown…', '转为非摘录版': '主摘录转为评论…', '删除所有纯卡片链接评论': '删除所有纯卡片链接评论…', '清空所有评论': '清空评论…', '清空所有标题': '清空标题…', '评论快捷操作': '评论整理', '打开工作流管理器': '工作流管理器', '返回单选处理': '返回整卡操作', '返回评论批处理': '返回所选卡片操作' };
     return { title: builtin && aliases[title] || title, icon: found ? found[1] : 'workflow', group, danger, submenu: /^open.*Workflow|InvalidLinkMenu/.test(selector) };
   }
   function array(value) {

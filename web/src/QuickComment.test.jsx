@@ -108,7 +108,7 @@ it('blocks resubmission on a lost reply and can recover a saved result by checki
   expect(input().disabled).toBe(true); expect(host.querySelector('.quick-success')).toBeNull();
   const original = MNBridge.send.mock.calls.find(([cmd]) => cmd === 'appendQuickComment')[1];
   nativeState = { ...nativeState, submission: { submissionId: original.submissionId, text: original.text, status: 'saved', receipt: { persisted: true, noteId: 'card' } } };
-  await act(async () => [...host.querySelectorAll('button')].find(button => button.textContent === '核对保存').click());
+  await act(async () => [...host.querySelectorAll('button')].find(button => button.textContent === '核对保存结果').click());
   expect(host.querySelector('.quick-success')).not.toBeNull();
 });
 it('rejects wrong-target or malformed successful receipts', async () => {
@@ -169,7 +169,7 @@ it('keeps an unobserved request immutable until its same-id retry is confirmed',
   const send = MNBridge.send.getMockImplementation();
   MNBridge.send.mockImplementation((cmd, payload) => cmd === 'appendQuickComment' ? Promise.reject(new Error('回执丢失')) : send(cmd, payload));
   await type('原正文'); await key('Enter');
-  await act(async () => [...host.querySelectorAll('button')].find(button => button.textContent === '核对保存').click());
+  await act(async () => [...host.querySelectorAll('button')].find(button => button.textContent === '核对保存结果').click());
   expect(input().disabled).toBe(true);
   expect(input().value).toBe('原正文');
 });
@@ -180,7 +180,7 @@ it('retries an unobserved delivery with precisely the same id, revision and text
     return send(cmd, payload);
   });
   await type('固定正文'); await key('Enter');
-  await act(async () => [...host.querySelectorAll('button')].find(button => button.textContent === '重试同次提交').click());
+  await act(async () => [...host.querySelectorAll('button')].find(button => button.textContent === '重新发送这条评论').click());
   const requests = MNBridge.send.mock.calls.filter(([cmd]) => cmd === 'appendQuickComment');
   expect(requests).toHaveLength(2); expect(requests[0][1]).toEqual(requests[1][1]);
   expect(host.querySelector('.quick-success')).not.toBeNull();
@@ -194,7 +194,7 @@ it('ignores a delayed failed query for an older attempt while a newer attempt is
     return send(cmd, payload);
   });
   await type('旧正文'); await key('Enter');
-  const checkButton = () => [...host.querySelectorAll('button')].find(button => button.textContent === '核对保存');
+  const checkButton = () => [...host.querySelectorAll('button')].find(button => button.textContent === '核对保存结果');
   await act(async () => checkButton().click()); await act(async () => checkButton().click());
   expect(input().disabled).toBe(false);
   await type('新正文'); await key('Enter');
@@ -231,7 +231,7 @@ it('locks input during close and restores an uncertain state when close fails', 
   await key('Enter'); expect(MNBridge.send.mock.calls.filter(([cmd]) => cmd === 'appendQuickComment')).toHaveLength(1);
   await act(async () => gate.reject(new Error('关闭失败')));
   expect(input().disabled).toBe(true);
-  expect([...host.querySelectorAll('button')].some(button => button.textContent === '核对保存')).toBe(true);
+  expect([...host.querySelectorAll('button')].some(button => button.textContent === '核对保存结果')).toBe(true);
 });
 it('retains the confirmed save and closes even if preparing the animation throws', async () => {
   vi.useFakeTimers(); window.matchMedia = () => { throw new Error('动画不可用'); };
@@ -310,7 +310,7 @@ it('locks the original mode on a lost reply and reuses it for the same-id retry'
   expect(host.querySelector('[role=switch]').disabled).toBe(true);
   const original = MNBridge.send.mock.calls.find(([cmd]) => cmd === 'appendQuickComment')[1];
   await click('Markdown 评论');
-  await act(async () => [...host.querySelectorAll('button')].find(b => b.textContent === '重试同次提交').click());
+  await act(async () => [...host.querySelectorAll('button')].find(b => b.textContent === '重新发送这条评论').click());
   const retried = MNBridge.send.mock.calls.filter(([cmd]) => cmd === 'appendQuickComment')[1][1];
   expect(retried).toEqual(original); expect(retried.markdown).toBe(true);
 });
@@ -449,7 +449,7 @@ it('keeps a draft visible instead of removing an unfinished composition on timeo
   await act(async () => vi.advanceTimersByTime(500));
   expect(MNBridge.send.mock.calls.filter(([cmd]) => cmd === 'closeQuickComment')).toHaveLength(0);
   expect(input().value).toBe('原正文尚未结束的组词'); expect(input().disabled).toBe(false);
-  expect(host.querySelector('[role=alert]').textContent).toContain('中文组词尚未结束');
+  expect(host.querySelector('[role=alert]').textContent).toContain('请先完成输入法选词');
   await click('添加评论'); await click('关闭输入并保留草稿');
   expect(MNBridge.send.mock.calls.filter(([cmd]) => cmd === 'appendQuickComment' || cmd === 'closeQuickComment')).toHaveLength(0);
   await act(async () => {
@@ -488,7 +488,7 @@ it('blocks closing while a retry starts before the uncertain phase rerenders', a
   });
   await type('原提交正文'); await click('添加评论');
   await act(async () => {
-    [...host.querySelectorAll('button')].find(el => el.textContent === '重试同次提交').click();
+    [...host.querySelectorAll('button')].find(el => el.textContent === '重新发送这条评论').click();
     host.querySelector('[aria-label="关闭输入并保留草稿"]').click();
   });
   expect(MNBridge.send.mock.calls.filter(([cmd]) => cmd === 'closeQuickComment')).toHaveLength(0);

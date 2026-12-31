@@ -51,7 +51,6 @@ MN_MODULE_DEMO_OUTPUT=/tmp/mn-module-demo node web/demos/comment-modules/build.m
 
 双指识别需要取消当前触摸的默认行为。捏合取消多选后，当前触摸不能直接恢复系统缩放，应抬手后重新缩放。页面未关闭浏览器的缩放能力。
 
-
 ## 验证命令
 
 以下命令在仓库根目录运行：

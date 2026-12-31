@@ -93,7 +93,7 @@ var __MN_COMMENT_WORKFLOW_MENU__ = (function () {
 
   function workflowItem(addon, entry, context, mode) {
     const unavailable = entry.missingActions.length > 0 || entry.invalidSelectors.length > 0;
-    const label = entry.missingActions.length > 0 ? "缺少动作" : "选择器无效";
+    const label = entry.missingActions.length > 0 ? "缺少动作" : "评论筛选条件无效";
     return item(addon, `  ${entry.title}${unavailable ? `（${label}）` : ""}`,
       mode === "single" ? (unavailable ? "showSingleWorkflowMissing:" : "runSingleWorkflow:")
         : (unavailable ? "showWorkflowMissing:" : "runBatchWorkflow:"), {

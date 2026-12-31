@@ -12,14 +12,14 @@ const button = (text) => [...host.querySelectorAll("button")].find((node) => nod
 const click = async (node) => { expect(node).toBeTruthy(); await act(async () => node.click()); };
 const excerptBody = () => host.querySelector("#native-excerpt .excerpt-body");
 const textCheckbox = () => [...host.querySelectorAll(".action-button-settings label")]
-  .find((node) => node.textContent.includes("显示图片摘录文本"))?.querySelector("input");
+  .find((node) => node.textContent.includes("显示图片摘录的原文"))?.querySelector("input");
 
 it("does not restore old dialog focus over newly opened settings", async () => {
   const frames = [];
   const frameSpy = vi.spyOn(window, 'requestAnimationFrame').mockImplementation(callback => { frames.push(callback); return frames.length; });
   try {
     await click(button('设置'));
-    await click(button('完成'));
+    await click(host.querySelector(".action-button-settings-footer button"));
     await click(button('设置'));
     const target = host.querySelector('.dynamic-button-setting[data-button-id="move"] input');
     target.focus();
@@ -83,7 +83,7 @@ it("saves the switch through Native, updates immediately, and retains it after r
   expect(MNBridge.send).toHaveBeenCalledWith("updateActionButtonSettings", { showImageExcerptText: true });
   expect(excerptBody().textContent).toContain(snapshot.excerpt.text);
   expect(textCheckbox().checked).toBe(true);
-  await click(button("完成"));
+  await click(host.querySelector(".action-button-settings-footer button"));
   await act(async () => root.unmount());
   await mount();
   expect(excerptBody().textContent).toContain(snapshot.excerpt.text);
@@ -163,15 +163,15 @@ it("independently disables every floating button, preserves choices under the ma
     expect(MNBridge.send).toHaveBeenCalledWith('updateActionButtonSettings', { [key]: false });
     expect(checkbox(label).checked).toBe(false);
   }
-  await click(checkbox('单卡时显示浮动按钮'));
+  await click(checkbox('选中一张卡片时显示浮动按钮'));
   expect(settings.enableDynamicSingleCardButton).toBe(false);
   expect(checkbox('显示管理按钮').disabled).toBe(false);
   await click(checkbox('显示管理按钮'));
-  await click(checkbox('单卡时显示浮动按钮'));
+  await click(checkbox('选中一张卡片时显示浮动按钮'));
   expect(settings.showManagementButton).toBe(true);
   expect(settings.showQuickCommentButton).toBe(false);
   expect(settings.showMoveCommentButton).toBe(false);
-  await click(button('完成')); await click(button('设置'));
+  await click(host.querySelector(".action-button-settings-footer button")); await click(button('设置'));
   expect(checkbox('显示管理按钮').checked).toBe(true);
   expect(checkbox('显示添加评论按钮').checked).toBe(false);
   expect(checkbox('显示评论整理按钮').checked).toBe(false);
@@ -199,7 +199,7 @@ it("saves reordered buttons through Native and checks array contents across a lo
   await click(arrow('前移：显示评论整理按钮'));
   expect(order()).toEqual(['move', 'management', 'add']);
   expect(host.querySelector('.action-button-settings [role=alert]').textContent).toContain('已生效');
-  await click(button('完成')); await click(button('设置'));
+  await click(host.querySelector(".action-button-settings-footer button")); await click(button('设置'));
   expect(order()).toEqual(['move', 'management', 'add']);
 });
 
@@ -213,12 +213,13 @@ it("keeps the existing order when Native rejects a reorder", async () => {
   await click(host.querySelector('button[aria-label="前移：显示评论整理按钮"]'));
   expect([...host.querySelectorAll('.dynamic-button-setting')].map(row => row.dataset.buttonId)).toEqual(['management', 'add', 'move']);
   expect(host.querySelector('.action-button-settings [role=alert]').textContent).toContain('测试排序保存失败');
+  expect(host.querySelector('.action-button-settings-pill')).toBeNull();
 });
 
 it("updates live preview pills, rank badges, and keeps action selectors attached to their button cards", async () => {
   await click(button('设置'));
   expect(host.querySelector('.statusbar .status-message')?.textContent).toBe('评论管理设置已打开');
-  await click(button('完成'));
+  await click(host.querySelector(".action-button-settings-footer button"));
   expect(host.querySelector('.statusbar .status-message')?.textContent).toBe('当前卡片已就绪');
 
   await click(button('设置'));
@@ -231,6 +232,12 @@ it("updates live preview pills, rank badges, and keeps action selectors attached
   expect(card('add').querySelector('.dynamic-button-rank-badge').textContent).toBe('左起第 2 位');
 
   const previewPills = host.querySelectorAll('.dynamic-button-preview-pill');
+  expect(previewPills[2].tagName).toBe("BUTTON");
+  expect(previewPills[2].getAttribute("aria-label")).toContain("按钮设置");
+  expect(previewPills[2].closest('[aria-hidden="true"]')).toBeNull();
+  const settingsText = host.querySelector(".action-button-settings").textContent;
+  expect(settingsText).toMatch(/自动保存.*选中一张卡片时.*浮动按钮与顺序.*自动隐藏与卡片菜单重复.*选中多张卡片时.*摘录显示与移动.*插件更新/s);
+  expect(host.querySelector(".action-button-settings-footer button").textContent).toBe("关闭");
   await click(previewPills[2]);
   expect(document.activeElement).toBe(card('move').querySelector('input[type="checkbox"]'));
   expect(card('move').classList.contains('is-highlighted')).toBe(true);
@@ -251,14 +258,14 @@ it("updates live preview pills, rank badges, and keeps action selectors attached
   await click(host.querySelector('[role="option"][data-value="none"]'));
   await click(card('add').querySelector('[role="combobox"][aria-label="添加按钮长按"]'));
   await click(host.querySelector('[role="option"][data-value="none"]'));
-  expect(card('add').querySelector('.dynamic-action-noop-hint')?.textContent).toContain('不执行操作');
+  expect(card('add').querySelector('.dynamic-action-noop-hint')?.textContent).toContain('单击或长按主按钮都不会执行操作');
 
   const master = [...host.querySelectorAll('.action-button-settings label')]
-    .find(node => node.querySelector('strong')?.textContent === '单卡时显示浮动按钮')?.querySelector('input');
+    .find(node => node.querySelector('strong')?.textContent === '选中一张卡片时显示浮动按钮')?.querySelector('input');
   await click(master);
   expect(summary()).toBe('总开关已关');
   expect(host.querySelector('.dynamic-button-master-off-banner')?.textContent).toContain('已暂停显示');
   expect(card('add').querySelector('.dynamic-button-rank-badge').textContent).toContain('已暂停');
-  await click(button('完成'));
+  await click(host.querySelector(".action-button-settings-footer button"));
   expect(host.querySelector('.statusbar .status-message')?.textContent).toBe('当前卡片已就绪');
 });

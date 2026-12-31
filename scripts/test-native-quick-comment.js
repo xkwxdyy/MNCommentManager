@@ -443,7 +443,7 @@ test('native input actions expose their operation and Markdown state explicitly'
   const submit = controls.find(view => view.selector === 'mncmNativeSubmit');
   assert.equal(markdown.title, 'Markdown'); assert.equal(markdown.accessibilityValue, '未启用');
   assert.equal(submit.title, '添加'); assert.equal(submit.accessibilityLabel, '添加评论');
-  assert(body.subviews.some(view => view.text === '回车换行，点按顶栏添加评论'));
+  assert(body.subviews.some(view => view.text === '回车换行，点按添加'));
   s.click('mncmNativeMarkdown'); assert.equal(markdown.accessibilityValue, '已启用');
   s.input().text = '等待核对'; s.change(); s.saveError(true); s.click('mncmNativeSubmit'); s.flush();
   assert.equal(submit.title, '核对'); assert.equal(submit.accessibilityLabel, '核对保存结果');

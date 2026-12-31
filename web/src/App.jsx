@@ -1079,7 +1079,7 @@ function App() {
           const saved = await persistActionButtonSetting(
             (changes) => MNBridge.send("updateActionButtonSettings", changes),
             () => MNBridge.send("getActionButtonSettings"),
-            "showExcerptMoveNotice", false, "移动摘录时显示转换提示",
+            "showExcerptMoveNotice", false, "移动摘录前确认转换",
           );
           if (appMountedRef.current && saved.settings) setShowExcerptMoveNotice(saved.settings.showExcerptMoveNotice !== false);
           if (saved.kind === "error") throw new Error(saved.message);
@@ -1232,7 +1232,7 @@ function App() {
       focusManaged: true,
       closeBeforeConfirm: true,
       title: "删除原生摘录",
-      body: "删除所选原生摘录需要先把当前卡片转为非摘录版。转换并验证内容映射后，系统会删除完整选区。",
+      body: "将先把当前卡片转为非摘录版。核对内容后，会删除选中的摘录和评论。",
       confirmText: "转换并删除",
       danger: true,
       returnFocusTarget,
@@ -1644,7 +1644,7 @@ function App() {
         : "所选文本会合并成一条新的 Markdown 评论，原评论会被移除。"}${mergeDefaultLoadError ? `\n\n默认合并设置读取失败：${mergeDefaultLoadError}。本次先按未启用处理；手动切换后会重新核对保存结果。` : ""}`,
       inputLabel: "合并后的内容",
       inputValue: text,
-      checkboxLabel: "合并到摘录",
+      checkboxLabel: !canMergeToExcerpt || forceMergeToExcerpt ? "合并到摘录" : "合并到摘录（更改后将记住这项选择）",
       checkboxDescription: mergeToExcerptBlockedByMedia
         ? "音频/视频摘录暂不支持；请使用普通合并。"
         : mergeToExcerptBlockedByConversion
@@ -1918,7 +1918,7 @@ function App() {
       clearInputText: "清空标题",
       checkboxLabel: "同时删除原卡片中的所选内容",
       checkboxDescription: excerptSelected
-        ? "源卡片会先转为非摘录版，再删除完整映射选区。"
+        ? "原卡片会先转为非摘录版，再删除所选的全部内容。"
         : "只删除当前卡片里的这些评论，不清理目标卡片中的反向链接。",
       checkboxDefault: false,
       confirmText: "创建子卡片",
@@ -2493,7 +2493,7 @@ function App() {
         </aside>
 
         <div ref={commentPaneRef} className="comment-pane" id="comment-pane">
-          {canUndoDrag ? <div className="cm-drag-undo"><span>评论位置已更新</span><button type="button" className="ghost" aria-label="撤销拖动移动" title="撤销拖动移动" disabled={dragDisabled} onClick={() => execute(() => commitOverviewMove(snapshot, lastDrag.to, lastDrag.from, true))}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><path d="m8 4-5 5 5 5M3 9h11a6 6 0 0 1 0 12" /></svg></button></div> : null}
+          {canUndoDrag ? <div className="cm-drag-undo"><span>评论位置已更新</span><button type="button" className="ghost" aria-label="撤销拖动排序" title="撤销拖动排序" disabled={dragDisabled} onClick={() => execute(() => commitOverviewMove(snapshot, lastDrag.to, lastDrag.from, true))}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><path d="m8 4-5 5 5 5M3 9h11a6 6 0 0 1 0 12" /></svg></button></div> : null}
           {hasActiveFilter || rangePicking || insertMode ? (
             <div className="list-context" role="group" aria-label={rangePicking || insertMode ? "选择操作" : "筛选结果"}>
               {rangePicking || insertMode ? (
@@ -2885,7 +2885,7 @@ function App() {
               {hasSelection ? (
                 <Button className="ghost selection-clear" title="清空选择" onClick={clearContentSelection}>
                   <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="m6 6 8 8M14 6l-8 8" strokeLinecap="round" /></svg>
-                  <span className="sr-only">清空</span>
+                  <span className="sr-only">清空选择</span>
                 </Button>
               ) : null}
             </div>
@@ -2922,7 +2922,7 @@ function App() {
               </Button>
               {selectedCanInlineMerge ? (
                 <Button key="quick-inline-merge" className="primary quick-batch-btn" disabled={loading} title="将连续文本与链接合并为行内链接" onClick={openInlineMergeDialog}>
-                  合成链接
+                  合并为行内链接
                 </Button>
               ) : selectedCanMergeAction ? (
                 <Button key="quick-merge" className="primary quick-batch-btn" disabled={loading} title="合并所选文本评论" onClick={openMergeDialog}>
@@ -2930,11 +2930,11 @@ function App() {
                 </Button>
               ) : selectedCanEditText ? (
                 <Button key="quick-edit" className="secondary quick-batch-btn" disabled={loading} title="编辑所选评论文本" onClick={openEditDialog}>
-                  编辑所选
+                  编辑文本
                 </Button>
               ) : selectedCanEditRich ? (
                 <Button key="quick-edit-rich" className="secondary quick-batch-btn" disabled={loading || !selectedRichEditSupported} title={selectedRichEditSupported ? "编辑所选富文本评论" : selectedRichEditReason} onClick={(event) => openRichEditor(selectedComments[0], event.currentTarget)}>
-                  编辑所选
+                  编辑富文本
                 </Button>
               ) : null}
               <Button
@@ -2943,7 +2943,7 @@ function App() {
                 title="将所选内容提取为子卡片"
                 onClick={openExtractDialog}
               >
-                提取子卡
+                提取为子卡片
               </Button>
               <button
                 type="button"
@@ -3422,7 +3422,7 @@ function BatchCommentEditor({ state, active = true, onClose, onStatus }) {
             : step.kind === "action" && typeof step.actionId === "string" && step.actionId.trim()
               && step.options && typeof step.options === "object" && !Array.isArray(step.options)
         ))) {
-        const receiptError = new Error("保存结果未确认：收到的工作流回执不完整或不匹配，请先核对实际保存状态，再决定是否重试");
+        const receiptError = new Error("无法确认是否保存成功。请先查看工作流列表，再决定是否重试。");
         receiptError.saveUnconfirmed = true;
         throw receiptError;
       }
@@ -3443,8 +3443,8 @@ function BatchCommentEditor({ state, active = true, onClose, onStatus }) {
       setEditorMessageKind("error");
       setRecordingSaveFeedback({
         kind: "error",
-        message: error?.saveUnconfirmed
-          ? `${message}。录制名称和步骤仍保留。`
+        message: error?.saveUnconfirmed || error?.code === "WORKFLOW_SAVE_UNCONFIRMED"
+          ? `${message}录制名称和步骤仍保留。`
           : `保存失败：${message}。录制名称和步骤仍保留，请检查后手动重试。`,
       });
     } finally {
@@ -3476,7 +3476,8 @@ function BatchCommentEditor({ state, active = true, onClose, onStatus }) {
         }}
       >
         <header className="batch-editor-header">
-          <div><h2 id="batch-editor-title">多卡评论编辑器</h2><p>{(state.noteIds || []).length > 0 ? `${(state.noteIds || []).length} 张卡片 · 每张卡片分别处理` : (state.error ? "多卡选区未就绪" : "尚未选择卡片")}</p></div>
+          <div><h2 id="batch-editor-title">多卡评论编辑器</h2><p>{(state.noteIds || []).length > 0 ? `${(state.noteIds || []).length} 张卡片 · 每张卡片分别处理` : (state.error ? "还没读到选中的卡片" : "尚未选择卡片")}</p></div>
+          <small>录制时执行操作也会修改卡片。</small>
           <Button data-batch-recording-toggle className={recording ? "danger" : "secondary"} aria-pressed={recording ? "true" : "false"} disabled={busy || savingRecording} onClick={toggleRecording}>{recording ? "停止录制" : "开始录制"}</Button>
         </header>
         {batchRecordingDraftSignature(name, steps) !== savedRecordingSignature ? <p className="batch-editor-status" role="status">已有未保存的录制草稿。执行仅作用于当前选区，保存工作流不会修改卡片。</p> : null}
@@ -3516,10 +3517,12 @@ function BatchCommentEditor({ state, active = true, onClose, onStatus }) {
               </HtmlSelect>
             </label>
             {positionMode === "single" ? (
-              <label>
-                评论索引
+              <div><label>
+                评论位置（0 为首条，-1 为末条）
                 <input disabled={busy} inputMode="numeric" value={positionIndex} onChange={(event) => { setPositionIndex(event.target.value); invalidateBatchPreview(); }} placeholder="例如 0 或 -1" />
               </label>
+              {["0", "-1"].map(index => <Button key={index} className="ghost compact" disabled={busy} onClick={() => { setPositionIndex(index); invalidateBatchPreview(); }}>{index === "0" ? "首条" : "末条"}</Button>)}
+              </div>
             ) : null}
             {positionMode === "range" ? (
               <div className="workflow-position-range">
@@ -3537,8 +3540,8 @@ function BatchCommentEditor({ state, active = true, onClose, onStatus }) {
             </label>
             <label className="dialog-check"><input type="checkbox" disabled={busy} checked={mergeableOnly} onChange={(event) => { setMergeableOnly(event.target.checked); invalidateBatchPreview(); }} /><span>仅选择可合并的文本</span></label>
             <label className="dialog-check"><input type="checkbox" disabled={busy} checked={includeExcerpt} onChange={(event) => { setIncludeExcerpt(event.target.checked); invalidateBatchPreview(); }} /><span>同时选择主摘录</span></label>
-            {preview?.steps?.[0]?.perCard ? <div className="batch-preview-list">{preview.steps[0].perCard.map((item, index) => <span key={index}>卡片 {index + 1}：{item.positionOutOfRange ? "位置不存在，跳过" : `匹配 ${item.matched} 条`}</span>)}</div> : null}
-            <Button className="secondary wide" disabled={!hasCurrentSelection || busy || !!selectorError} onClick={previewSelection}>{batchOperationKind === "preview" ? "预览中…" : "预览匹配"}</Button>
+            {preview?.steps?.[0]?.perCard ? <div className="batch-preview-list">{preview.steps[0].perCard.map((item, index) => <span key={index}>卡片 {index + 1}：{item.positionOutOfRange ? "该位置没有评论，已跳过" : `匹配 ${item.matched} 条`}</span>)}</div> : null}
+            <Button className="secondary wide" disabled={!hasCurrentSelection || busy || !!selectorError} onClick={previewSelection}>{batchOperationKind === "preview" ? "预览中…" : "预览匹配数量"}</Button>
           </section>
           <section>
             <h3>处理方式</h3>
@@ -3554,7 +3557,7 @@ function BatchCommentEditor({ state, active = true, onClose, onStatus }) {
                 </HtmlSelect>
               </label>
             ) : null}
-            <Button className="primary wide" disabled={!hasCurrentSelection || busy || savingRecording || !!selectorError} onClick={execute}>{batchOperationKind === "execute" ? "执行中…" : "执行当前操作"}</Button>
+            <Button className="primary wide" disabled={!hasCurrentSelection || busy || savingRecording || !!selectorError} onClick={execute}>{batchOperationKind === "execute" ? "执行中…" : `${state.catalog?.find(item => item.id === action)?.title || "执行操作"}（修改 ${state.noteIds?.length || 0} 张卡片）`}</Button>
           </section>
         </div>
         {executionFailure ? (
@@ -3598,7 +3601,7 @@ function BatchCommentEditor({ state, active = true, onClose, onStatus }) {
         ) : null}
         {recording || steps.length > 0 || name.trim() || recordingSaveFeedback ? (
           <section className="batch-recording" aria-busy={savingRecording ? "true" : undefined}>
-            <h3>录制草稿{recording ? "（录制中）" : "（已停止）"}</h3>
+            <h3>已录制的步骤{recording ? "（录制中）" : "（已停止）"}</h3>
             <p className="batch-recording-hint">仅记录“执行当前操作”成功完成的动作；停止录制后仍可保存为工作流。</p>
             <p>{steps.length ? steps.map((step, index) => <span key={index}>{index + 1}. {step.kind === "select" ? selectorTitle(step) : actionTitle(step.actionId)}</span>) : "尚未录制操作"}</p>
             <div className="batch-recording-save">
@@ -3843,12 +3846,14 @@ function ActionButtonSettingsDialog({
         <header className="action-button-settings-header">
           <div className="action-button-settings-title-row">
             <h2 id="action-button-settings-title">评论管理设置</h2>
-            <span className={`action-button-settings-pill${busy ? " is-saving" : ""}`} aria-hidden="true">
-              <span className="action-button-settings-pill-dot" />
-              {busy ? "保存中…" : "即时生效"}
-            </span>
+            {feedback?.kind !== "error" && feedback?.kind !== "warning" && (
+              <span className={`action-button-settings-pill${busy ? " is-saving" : ""}`} aria-hidden="true">
+                <span className="action-button-settings-pill-dot" />
+                {busy ? "保存中…" : "自动保存"}
+              </span>
+            )}
           </div>
-          <p id="action-button-settings-description">修改后在下次打开笔记本时继续保持。</p>
+          <p id="action-button-settings-description">{feedback?.kind === "error" || feedback?.kind === "warning" ? "请核对下方的保存结果。" : "设置会自动保存，关闭窗口后仍保留。"}</p>
           {feedback ? (
             <p
               id="action-button-settings-status"
@@ -3863,48 +3868,22 @@ function ActionButtonSettingsDialog({
         <div className="action-button-settings-body">
           <div className="settings-section">
             <div className="settings-section-header">
-              <h3>卡片浮动入口</h3>
-              <span>单选或多选卡片旁显示的快捷操作入口</span>
+              <h3>选中一张卡片时</h3>
+              <span>卡片旁的浮动按钮</span>
             </div>
-
-            <label className={savingKey === "showBatchButton" ? "dialog-check saving" : "dialog-check"}>
-              <input
-                ref={firstCheckboxRef}
-                type="checkbox"
-                checked={settings?.showBatchButton === true}
-                disabled={busy}
-                onChange={(event) => saveSetting("showBatchButton", event.target.checked, "多选卡片时显示操作入口")}
-              />
-              <span>
-                <strong>多选卡片时显示操作入口</strong>
-                <small>默认开启。主按钮打开多卡评论编辑器，下拉按钮打开所选卡片操作菜单；长按主按钮仍可打开编辑器。关闭后同时隐藏相关入口。</small>
-              </span>
-            </label>
 
             <div className={`single-card-settings-group${singleCardEnabled ? "" : " is-master-off"}`}>
               <label className={savingKey === "enableDynamicSingleCardButton" ? "dialog-check settings-master-check saving" : "dialog-check settings-master-check"}>
                 <input
+                  ref={firstCheckboxRef}
                   type="checkbox"
                   checked={singleCardEnabled}
                   disabled={busy}
                   onChange={(event) => saveSetting("enableDynamicSingleCardButton", event.target.checked, "单卡浮动按钮")}
                 />
                 <span>
-                  <strong>单卡时显示浮动按钮</strong>
+                  <strong>选中一张卡片时显示浮动按钮</strong>
                   <small>总开关。关闭后隐藏全部浮动按钮，保留各按钮的开关、顺序和动作设置。</small>
-                </span>
-              </label>
-
-              <label className={savingKey === "autoHideNativeDuplicates" ? "dialog-check saving" : "dialog-check"}>
-                <input
-                  type="checkbox"
-                  checked={settings?.autoHideNativeDuplicates !== false}
-                  disabled={busy}
-                  onChange={(event) => saveSetting("autoHideNativeDuplicates", event.target.checked, "自动隐藏重复动态入口")}
-                />
-                <span>
-                  <strong>自动隐藏重复动态入口</strong>
-                  <small>当前原生卡片菜单提供相应功能时，隐藏重复的默认浮动入口；自定义动作及原有显示设置继续保留。</small>
                 </span>
               </label>
 
@@ -3919,9 +3898,9 @@ function ActionButtonSettingsDialog({
                   </div>
                 ) : null}
 
-                <div className="dynamic-button-preview" aria-hidden="true">
+                <div className="dynamic-button-preview">
                   <div className="dynamic-button-preview-head">
-                    <span className="dynamic-button-preview-label">左 → 右浮动条预览（点击可定位对应设置）</span>
+                    <span className="dynamic-button-preview-label">点按预览中的按钮，查看对应设置</span>
                     <span className={`dynamic-button-preview-summary${!singleCardEnabled || visibleButtonIds.length === 0 ? " is-muted" : ""}`}>
                       {!singleCardEnabled
                         ? "总开关已关"
@@ -3941,9 +3920,9 @@ function ActionButtonSettingsDialog({
                         const activeRank = visibleButtonIds.indexOf(id) + 1;
                         const isHighlighted = highlightedButtonId === id;
                         return (
-                          <span
+                          <button type="button"
                             key={id}
-                            role="presentation"
+                            aria-label={`查看${option.shortLabel}按钮设置`}
                             className={`dynamic-button-preview-pill${enabled && singleCardEnabled ? " is-active" : " is-muted"}${isHighlighted ? " is-highlighted" : ""}`}
                             onClick={() => focusButtonCard(id)}
                             onMouseEnter={() => setHighlightedButtonId(id)}
@@ -3953,7 +3932,7 @@ function ActionButtonSettingsDialog({
                             <span className="dynamic-button-preview-icon">{option.icon}</span>
                             {id === "management" ? <span aria-hidden="true">⌄</span> : null}
                             <span>{option.shortLabel}</span>
-                          </span>
+                          </button>
                         );
                       })}
                     </div>
@@ -3984,7 +3963,7 @@ function ActionButtonSettingsDialog({
                               return `${gestureName}：${actionShortLabels[mode] || mode}`;
                             })
                             .join(" · ")
-                        : "固定动作：打开评论上下移动面板";
+                        : "固定打开评论整理面板";
                     return (
                       <div
                         className={`dynamic-button-setting${isEnabled ? "" : " is-unchecked"}${isCardSaving ? " saving" : ""}${isHighlighted ? " is-highlighted" : ""}${isJustMoved ? " is-just-moved" : ""}`}
@@ -4063,14 +4042,14 @@ function ActionButtonSettingsDialog({
                                 >
                                   <option value="manager">打开评论管理器</option>
                                   <option value="quickInput">添加评论</option>
-                                  <option value="menu">打开处理菜单</option>
+                                  <option value="menu">打开整卡操作菜单</option>
                                   <option value="none">不执行操作</option>
                                 </HtmlSelect>
                               </label>
                             ))}
                             {isEnabled && allActionsNoop ? (
                               <p className="dynamic-action-noop-hint">
-                                当前单击与长按均设为“不执行操作”，点击该浮动按钮将不会触发任何动作。
+                                单击或长按主按钮都不会执行操作。
                               </p>
                             ) : null}
                           </div>
@@ -4080,12 +4059,41 @@ function ActionButtonSettingsDialog({
                   })}
                 </div>
               </fieldset>
+              <label className={savingKey === "autoHideNativeDuplicates" ? "dialog-check saving" : "dialog-check"}>
+                <input
+                  type="checkbox"
+                  checked={settings?.autoHideNativeDuplicates !== false}
+                  disabled={busy}
+                  onChange={(event) => saveSetting("autoHideNativeDuplicates", event.target.checked, "自动隐藏与卡片菜单重复的默认浮动按钮")}
+                />
+                <span>
+                  <strong>自动隐藏与卡片菜单重复的默认浮动按钮</strong>
+                  <small>当前原生卡片菜单提供相应功能时，隐藏重复的默认浮动入口；自定义动作及原有显示设置继续保留。</small>
+                </span>
+              </label>
+
             </div>
+          </div>
+          <div className="settings-section">
+            <div className="settings-section-header"><h3>选中多张卡片时</h3></div>
+            <label className={savingKey === "showBatchButton" ? "dialog-check saving" : "dialog-check"}>
+              <input
+                type="checkbox"
+                checked={settings?.showBatchButton === true}
+                disabled={busy}
+                onChange={(event) => saveSetting("showBatchButton", event.target.checked, "选中多张卡片时显示评论按钮")}
+              />
+              <span>
+                <strong>选中多张卡片时显示评论按钮</strong>
+                <small>默认开启。主按钮打开多卡评论编辑器，下拉按钮打开所选卡片操作菜单；长按主按钮仍可打开编辑器。关闭后同时隐藏相关入口。</small>
+              </span>
+            </label>
+
           </div>
 
           <div className="settings-section">
             <div className="settings-section-header">
-              <h3>摘录与操作提示</h3>
+              <h3>摘录显示与移动</h3>
               <span>面板内图片摘录的显示方式与移动前确认提示</span>
             </div>
 
@@ -4094,10 +4102,10 @@ function ActionButtonSettingsDialog({
                 type="checkbox"
                 checked={settings?.showImageExcerptText === true}
                 disabled={busy}
-                onChange={(event) => saveSetting("showImageExcerptText", event.target.checked, "显示图片摘录文本")}
+                onChange={(event) => saveSetting("showImageExcerptText", event.target.checked, "显示图片摘录的原文")}
               />
               <span>
-                <strong>显示图片摘录文本</strong>
+                <strong>显示图片摘录的原文</strong>
                 <small>默认关闭。开启后，图片摘录下方会显示原文。关闭后仅隐藏原文，不会删除。</small>
               </span>
             </label>
@@ -4107,20 +4115,21 @@ function ActionButtonSettingsDialog({
                 type="checkbox"
                 checked={settings?.showExcerptMoveNotice !== false}
                 disabled={busy}
-                onChange={(event) => saveSetting("showExcerptMoveNotice", event.target.checked, "移动摘录时显示转换提示")}
+                onChange={(event) => saveSetting("showExcerptMoveNotice", event.target.checked, "移动摘录前确认转换")}
               />
               <span>
-                <strong>移动摘录时显示转换提示</strong>
+                <strong>移动摘录前确认转换</strong>
                 <small>默认开启。移动原生摘录前弹窗提示将先转为非摘录版；关闭后直接转换并移动（失败时仍会提示）。</small>
               </span>
             </label>
+            <p>要更改默认合并位置，请在合并评论时勾选或取消“合并到摘录”。</p>
           </div>
           <AddonUpdate />
         </div>
 
         <div className="dialog-actions action-button-settings-footer">
           <span className="action-button-settings-footer-hint">按 Esc 或点击遮罩也可关闭</span>
-          <Button className="primary" onClick={requestClose}>完成</Button>
+          <Button className="primary" onClick={requestClose}>关闭</Button>
         </div>
       </section>
     </div>
@@ -4144,20 +4153,33 @@ function SelectorEditor({ selector, onChange, disabled = false }) {
       <CommentTypeSelector types={value.types} disabled={disabled} onChange={(types) => onChange({ ...value, types })} />
       <details className="workflow-selector-advanced" open={!!position || capabilities.length > 0 || value.includeExcerpt === true || value.order === "reverse" ? true : undefined}>
         <summary>更多筛选条件</summary>
-        <label><span>处理顺序</span><HtmlSelect value={value.order === "reverse" ? "reverse" : "forward"} disabled={disabled} onChange={(event) => onChange({ ...value, order: event.target.value })}>
-        <option value="forward">正序</option><option value="reverse">倒序</option>
-      </HtmlSelect></label>
       <label><span>位置</span><HtmlSelect value={positionMode} disabled={disabled} onChange={(event) => onChange(selectorWithPosition(value, event.target.value, position))}>
         {WORKFLOW_POSITION_MODES.map((item) => <option value={item.value} key={item.value}>{item.label}</option>)}
       </HtmlSelect></label>
-      {positionMode === "single" ? <label><span>评论索引</span><input disabled={disabled} inputMode="numeric" value={position?.index ?? "0"} placeholder="例如 0 或 -1" onChange={(event) => onChange(selectorWithPosition(value, "single", { index: event.target.value }))} /></label> : null}
+      {positionMode === "single" ? <div><label><span>评论位置（0 为首条，-1 为末条）</span><input disabled={disabled} inputMode="numeric" value={position?.index ?? "0"} placeholder="例如 0 或 -1" onChange={(event) => onChange(selectorWithPosition(value, "single", { index: event.target.value }))} /></label>
+        {["0", "-1"].map(index => <Button key={index} className="ghost compact" disabled={disabled} onClick={() => onChange(selectorWithPosition(value, "single", { index }))}>{index === "0" ? "首条" : "末条"}</Button>)}
+      </div> : null}
       {positionMode === "range" ? <div className="workflow-position-range"><label><span>范围起点</span><input disabled={disabled} inputMode="numeric" value={position?.start ?? "0"} onChange={(event) => onChange(selectorWithPosition(value, "range", { start: event.target.value, end: position?.end ?? "-1" }))} /></label><label><span>范围终点</span><input disabled={disabled} inputMode="numeric" value={position?.end ?? "-1"} onChange={(event) => onChange(selectorWithPosition(value, "range", { start: position?.start ?? "0", end: event.target.value }))} /></label></div> : null}
       <small className={positionError ? "workflow-input-error" : "workflow-options-hint"}>{positionError || "评论位置从 0 开始：0 表示第一条，-1 表示最后一条。范围包含起点和终点。"}</small>
+        <label><span>处理顺序</span><HtmlSelect value={value.order === "reverse" ? "reverse" : "forward"} disabled={disabled} onChange={(event) => onChange({ ...value, order: event.target.value })}>
+        <option value="forward">正序</option><option value="reverse">倒序</option>
+      </HtmlSelect></label>
       <label className="workflow-inline-check"><input type="checkbox" disabled={disabled} checked={capabilities.includes("canMergeText")} onChange={(event) => onChange({ ...value, capabilities: event.target.checked ? Array.from(new Set([...capabilities, "canMergeText"])) : capabilities.filter((item) => item !== "canMergeText") })} /><span>仅处理可以合并为文本的评论</span></label>
       <label className="workflow-inline-check"><input type="checkbox" disabled={disabled} checked={value.includeExcerpt === true} onChange={(event) => onChange({ ...value, includeExcerpt: event.target.checked })} /><span>合并评论时同时处理卡片的原始摘录</span></label>
       </details>
     </div>
   );
+}
+
+function parameterSummary(schema, options = {}) {
+  return schema.map(field => {
+    const value = Object.prototype.hasOwnProperty.call(options, field.key) ? options[field.key] : field.default;
+    if (value === undefined) return field.label + "未设置";
+    if (field.type === "enum") return field.choices.find(choice => choice.value === value)?.label ?? field.label + "需重选";
+    if (field.type === "boolean") return field.label + (value ? "：开" : "：关");
+    if (field.escapedNewlines && value === "\n\n") return "空一行";
+    return field.label + "：" + JSON.stringify(value);
+  }).join(" · ");
 }
 
 function ActionOptionsEditor({ actionId, descriptor, options, onChange, disabled = false }) {
@@ -4259,7 +4281,10 @@ function WorkflowManagerDialog({ initialCatalog, initialWorkflows, initialTempla
     }
     if (transition.kind === "select") {
       loadWorkflowDraft(transition.workflow);
-      restoreFocusAfterDialogClose(transition.returnFocusTarget, workflowManagerRef.current);
+      const target = window.matchMedia?.("(max-width: 760px)").matches
+        ? workflowManagerRef.current?.querySelector(".workflow-overview h3")
+        : transition.returnFocusTarget;
+      restoreFocusAfterDialogClose(target, workflowManagerRef.current);
     }
   };
 
@@ -4514,7 +4539,7 @@ function WorkflowManagerDialog({ initialCatalog, initialWorkflows, initialTempla
             : step.kind === "action" && step.actionId === normalizedSteps[index].actionId
               && step.options && typeof step.options === "object" && !Array.isArray(step.options)
         ))) {
-        const receiptError = new Error("保存结果未确认：收到的工作流回执不完整或不匹配，请先核对实际保存状态，再决定是否重试");
+        const receiptError = new Error("无法确认是否保存成功。请先查看工作流列表，再决定是否重试。");
         receiptError.saveUnconfirmed = true;
         throw receiptError;
       }
@@ -4540,7 +4565,7 @@ function WorkflowManagerDialog({ initialCatalog, initialWorkflows, initialTempla
       if (workflowMountedRef.current) setWorkflowFeedback({
         kind: "error",
         message: error?.saveUnconfirmed || error?.code === "WORKFLOW_SAVE_UNCONFIRMED"
-          ? `${message}。当前草稿已保留。`
+          ? (error?.saveUnconfirmed ? `${message}当前草稿已保留。` : message)
           : `保存失败：${message}。草稿仍保留，请检查后手动重试。`,
       });
     } finally {
@@ -4583,7 +4608,7 @@ function WorkflowManagerDialog({ initialCatalog, initialWorkflows, initialTempla
                 && step.options && typeof step.options === "object" && !Array.isArray(step.options)
           )))
         || new Set(result.workflows.map((workflow) => workflow.id)).size !== result.workflows.length) {
-        throw new Error("删除回执不完整或与返回列表不一致");
+        throw new Error("无法从工作流列表确认是否已删除");
       }
       const next = result.workflows;
       const nextDraft = cloneWorkflowDraft(next[0] || null);
@@ -4693,7 +4718,7 @@ function WorkflowManagerDialog({ initialCatalog, initialWorkflows, initialTempla
   const invalidSelectorMessage = (step) => {
     if (!step || step.kind !== "select") return "";
     if (step.selectorError) return String(step.selectorError);
-    if (!step.selector || typeof step.selector !== "object" || Array.isArray(step.selector)) return "选择器必须是对象";
+    if (!step.selector || typeof step.selector !== "object" || Array.isArray(step.selector)) return "评论筛选条件无效，请重新设置。";
     return selectorPositionError(step.selector.position);
   };
   const hasInvalidSelector = (draft.steps || []).some((step) => !!invalidSelectorMessage(step));
@@ -4747,12 +4772,12 @@ function WorkflowManagerDialog({ initialCatalog, initialWorkflows, initialTempla
           <p>单选卡片时，长按卡片旁的浮动按钮（或按设置触发菜单）；多选卡片时，点击浮动“评论”按钮。</p>
           <p>入口未显示时，可以在评论管理器的设置中开启对应按钮。</p>
           <p>“直接显示”可以减少一次菜单操作；“放入工作流子菜单”可以缩短菜单。隐藏不会删除工作流。</p>
-          <p>菜单位置需要点击“保存”才会生效；左侧的顺序调整会立即保存。选择“新建工作流”可以组合多个执行动作。</p>
+          <p>菜单位置需要点击“保存”才会生效；调整已保存工作流的顺序会立即保存。选择“新建工作流”可以组合多个执行动作。</p>
         </details>
         <div className="workflow-manager-body">
           <aside className="workflow-list" aria-label="已保存工作流">
             <Button data-workflow-create className="secondary wide workflow-create-btn" disabled={busy} onClick={createWorkflow}>＋ 新建工作流</Button>
-            <label className="workflow-name-field"><span>正在排列的菜单</span>
+            <label className="workflow-name-field"><span>调整哪个菜单的顺序</span>
               <HtmlSelect aria-label="菜单排序范围" value={menuMode} disabled={busy} onChange={(event) => setMenuMode(event.target.value)}>
                 <option value="single">单选卡片</option><option value="batch">多选卡片</option>
               </HtmlSelect>
@@ -4760,7 +4785,7 @@ function WorkflowManagerDialog({ initialCatalog, initialWorkflows, initialTempla
             <div className="workflow-menu-tools">
               <Button className="secondary compact" disabled={busy || hasUnsavedChanges || selectedIndex <= 0} onClick={() => reorderWorkflow(-1)} title="上移工作流" aria-label="上移工作流">↑</Button>
               <Button className="secondary compact" disabled={busy || hasUnsavedChanges || selectedIndex < 0 || selectedIndex >= orderedWorkflows.length - 1} onClick={() => reorderWorkflow(1)} title="下移工作流" aria-label="下移工作流">↓</Button>
-              <small>{hasUnsavedChanges ? "请先保存当前修改，再调整菜单顺序。" : "顺序调整会立即保存，只影响当前菜单。"}</small>
+              <small>{hasUnsavedChanges ? "请先保存当前修改，再调整菜单顺序。" : "移动后自动保存，只影响当前菜单。"}</small>
             </div>
             {workflows.length === 0 ? <p className="workflow-empty">暂无工作流。可以新建工作流，也可以展开“复制、恢复默认配置或删除”重新添加默认工作流。</p> : null}
             {orderedWorkflows.map((workflow) => (
@@ -4780,24 +4805,10 @@ function WorkflowManagerDialog({ initialCatalog, initialWorkflows, initialTempla
           </aside>
           <div className="workflow-editor">
             <div className="workflow-overview">
-              <h3>{draft.name || "新工作流"}</h3>
+              <h3 tabIndex={-1}>{draft.name || "新工作流"}</h3>
               <p>{executableSteps.length ? `执行内容：${executableSteps.map((step) => actionTitle(step.actionId)).join(" → ")}` : "先选择一个执行动作，再保存工作流。"}</p>
               <small className="workflow-options-hint">保存设置不会执行评论操作；工作流需要从卡片菜单中运行。</small>
             </div>
-            <div className="workflow-menu-settings">
-              {["single", "batch"].filter((mode) => draft.scope === "both" || draft.scope === mode).map((mode) => <label className="workflow-name-field" key={mode}>
-                <span>{mode === "single" ? "单选卡片时" : "多选卡片时"}</span>
-                <HtmlSelect aria-label={mode === "single" ? "单选菜单展示位置" : "多选菜单展示位置"}
-                  value={draft.menu?.[mode]?.position || "submenu"} disabled={busy}
-                  onChange={(event) => changeMenuPosition(mode, event.target.value)}>
-                  <option value="root">直接显示在菜单中</option><option value="submenu">放入工作流子菜单</option>
-                  {draft.menu?.[mode]?.position === "links" || executableSteps.some((step) => step.actionId === "clearInvalidLinks") ? <option value="links">放入失效链接子菜单</option> : null}
-                  <option value="hidden">不在菜单中显示</option>
-                </HtmlSelect>
-              </label>)}
-            </div>
-            <small className="workflow-options-hint">菜单位置需要保存后才会生效。{draft.menu?.single?.position === "hidden" || draft.menu?.batch?.position === "hidden" ? "隐藏的工作流仍保留在左侧列表中，可以重新设置为显示。" : "“直接显示”无需再打开工作流子菜单。"}</small>
-            {draft.scope !== "both" ? <small className="workflow-options-hint">此工作流仅用于{draft.scope === "single" ? "单选" : "多选"}卡片；可执行场景可以在“名称与执行步骤”中修改。</small> : null}
             <Button className="secondary workflow-edit-toggle" data-workflow-edit-toggle aria-expanded={editing} aria-controls="workflow-edit-fields" disabled={busy} onClick={() => setEditing((current) => !current)}>{editing ? "收起名称与执行步骤" : "编辑名称与执行步骤"}</Button>
             {editing ? <div id="workflow-edit-fields" className="workflow-edit-fields">
             <label className="workflow-name-field">
@@ -4809,11 +4820,11 @@ function WorkflowManagerDialog({ initialCatalog, initialWorkflows, initialTempla
               }} />
             </label>
             <label className="workflow-name-field">
-              <span>可执行场景</span>
+              <span>适用的卡片范围</span>
               <HtmlSelect value={draft.scope === "single" || draft.scope === "both" ? draft.scope : "batch"} disabled={busy} onChange={(event) => setDraft((current) => ({ ...current, scope: event.target.value }))}>
                 <option value="both">单选和多选卡片时</option>
-                <option value="single">仅单选卡片时</option>
-                <option value="batch">仅多选卡片时</option>
+                <option value="single">仅选中一张卡片时</option>
+                <option value="batch">仅选中多张卡片时</option>
               </HtmlSelect>
               <small className="workflow-options-hint">此设置决定工作流可以处理单张卡片、所选的多张卡片，或两种场景。</small>
             </label>
@@ -4827,17 +4838,17 @@ function WorkflowManagerDialog({ initialCatalog, initialWorkflows, initialTempla
                   <span className="workflow-step-index">{index + 1}</span>
                   <div className="workflow-step-main">
                     <span className="workflow-step-title">{step.kind === "select" ? `筛选评论 · ${selectorPositionLabel(step.selector?.position)}` : actionTitle(step.actionId)}</span>
-                    {step.kind !== "select" && draft.steps.slice(0, index).some((previous) => previous.kind === "select") && actionDescriptor(step.actionId)?.input !== "selection" ? <small className="workflow-warning">前面的评论筛选不会限制此操作；此操作会处理整张卡片。</small> : null}
+                    {step.kind !== "select" && draft.steps.slice(0, index).some((previous) => previous.kind === "select") && actionDescriptor(step.actionId)?.input !== "selection" ? <small className="workflow-warning">这一步会处理整张卡片，不受前面筛选条件的限制。</small> : null}
                     {step.kind === "select" ? (
                       <SelectorEditor selector={step.selector || {}} disabled={busy} onChange={(selector) => updateStep(index, { selector, selectorError: undefined })} />
                     ) : (
-                      actionDescriptor(step.actionId)?.parameterSchema?.length ? <details className="workflow-step-options">
-                        <summary>设置操作参数{Object.keys(step.options || {}).length ? "（已有配置）" : ""}</summary>
+                      actionDescriptor(step.actionId)?.parameterSchema?.length ? <details className="workflow-step-options" open={actionDescriptor(step.actionId).parameterSchema.some(field => field.required && field.default === undefined && step.options?.[field.key] === undefined) || undefined}>
+                        <summary>操作设置 · {parameterSummary(actionDescriptor(step.actionId).parameterSchema, step.options)}</summary>
                         <ActionOptionsEditor actionId={step.actionId} descriptor={actionDescriptor(step.actionId)} options={step.options || {}} disabled={busy} onChange={(options) => updateStep(index, { options })} />
                       </details> : null
                     )}
                   </div>
-                  {step.kind === "select" || catalog.some((item) => item.id === step.actionId) ? null : <small className="workflow-missing">缺失动作</small>}
+                  {step.kind === "select" || catalog.some((item) => item.id === step.actionId) ? null : <small className="workflow-missing">动作不可用，请检查扩展或更换动作</small>}
                   <div className="workflow-step-actions">
                     <Button className="ghost compact" disabled={busy || index === 0} onClick={() => moveStep(index, -1)} title="上移" aria-label={`上移第 ${index + 1} 步`}>↑</Button>
                     <Button className="ghost compact" disabled={busy || index === (draft.steps || []).length - 1} onClick={() => moveStep(index, 1)} title="下移" aria-label={`下移第 ${index + 1} 步`}>↓</Button>
@@ -4865,27 +4876,45 @@ function WorkflowManagerDialog({ initialCatalog, initialWorkflows, initialTempla
                 <option value="">选择执行动作…</option>
                 {catalog.filter((item) => item.compatible !== false).map((action) => (
                   <option value={action.id} key={action.id}>
-                    {action.title}
+                    {action.title} · {action.input === "selection" ? "按筛选处理评论" : "处理整张卡片"}
                   </option>
                 ))}
               </HtmlSelect>
               <Button className="secondary" disabled={busy || !newActionId} onClick={addStep}>添加步骤</Button>
             </div>
-            {newActionId ? <p className="workflow-pending-action" role="status">已选择“{actionTitle(newActionId)}”。点击“添加步骤”可继续设置，也可以直接保存。</p> : null}
             </div> : null}
+            {newActionId ? <div className="workflow-pending-action" role="status">
+              直接保存会把“{actionTitle(newActionId)}”加到末尾。{actionDescriptor(newActionId)?.parameterSchema?.length ? "要填写或修改参数，请先点“添加步骤”。" : "要调整顺序，请先点“添加步骤”。"}
+              {draft.steps.some(step => step.kind === "select") && actionDescriptor(newActionId)?.input !== "selection" ?
+                <p className="workflow-warning">这一步会处理整张卡片，不受前面筛选条件的限制。</p> : null}
+            </div> : null}
+            <div className="workflow-menu-settings">
+              {["single", "batch"].filter((mode) => draft.scope === "both" || draft.scope === mode).map((mode) => <label className="workflow-name-field" key={mode}>
+                <span>{mode === "single" ? "单选卡片时" : "多选卡片时"}</span>
+                <HtmlSelect aria-label={mode === "single" ? "单选菜单展示位置" : "多选菜单展示位置"}
+                  value={draft.menu?.[mode]?.position || "submenu"} disabled={busy}
+                  onChange={(event) => changeMenuPosition(mode, event.target.value)}>
+                  <option value="root">直接显示在菜单中</option><option value="submenu">放入工作流子菜单</option>
+                  {draft.menu?.[mode]?.position === "links" || executableSteps.some((step) => step.actionId === "clearInvalidLinks") ? <option value="links">放入失效链接子菜单</option> : null}
+                  <option value="hidden">不在菜单中显示</option>
+                </HtmlSelect>
+              </label>)}
+            </div>
+            <small className="workflow-options-hint">菜单位置需要保存后才会生效。{draft.menu?.single?.position === "hidden" || draft.menu?.batch?.position === "hidden" ? "隐藏的工作流仍保留在已保存工作流列表中，可以重新设置为显示。" : "“直接显示”无需再打开工作流子菜单。"}</small>
+            {draft.scope !== "both" ? <small className="workflow-options-hint">此工作流仅用于{draft.scope === "single" ? "单选" : "多选"}卡片；可执行场景可以在“名称与执行步骤”中修改。</small> : null}
             <details key={selectedId || "new"} className="workflow-secondary-actions">
               <summary>复制、恢复默认配置或删除</summary>
               {draft.id ? <p className="workflow-options-hint">累计使用 {draft.usageCount || 0} 次。</p> : null}
               {draft.id ? <Button className="secondary" disabled={busy || !draft.steps?.length} onClick={copyWorkflow} title="复制已保存的名称和步骤，原工作流保持不变" aria-label="复制工作流">复制为新工作流</Button> : null}
               {templates.length ? <div className="workflow-template-tools">
                 <label className="workflow-name-field"><span>恢复指定的默认工作流</span>
-                  <HtmlSelect aria-label="出厂工作流模板" value={templateId} disabled={busy} onChange={(event) => setTemplateId(event.target.value)}>
+                  <HtmlSelect aria-label="默认工作流模板" value={templateId} disabled={busy} onChange={(event) => setTemplateId(event.target.value)}>
                     <option value="">选择默认工作流</option>
                     {templates.map((template) => <option key={template.id} value={template.id}>{template.name}</option>)}
                   </HtmlSelect>
                 </label>
                 {selectedTemplate ? <p className="workflow-options-hint">{existingTemplateWorkflow ? `将恢复“${existingTemplateWorkflow.name}”的名称、执行步骤和菜单位置。` : `将重新添加“${selectedTemplate.name}”。`}保存后才会生效，其他工作流不受影响。</p> : null}
-                <Button className="secondary" disabled={busy || !templateId} onClick={restoreTemplate} title="载入默认配置，确认内容后再保存" aria-label="载入出厂模板">载入默认配置</Button>
+                <Button className="secondary" disabled={busy || !templateId} onClick={restoreTemplate} title="载入默认配置，确认内容后再保存" aria-label="载入默认配置">载入默认配置</Button>
               </div> : null}
               {draft.id ? <Button data-workflow-delete className="danger" disabled={busy} onClick={remove}>删除</Button> : null}
             </details>
@@ -5118,7 +5147,7 @@ function InvalidLinkCleanupDialog({ state, loading, onChoose, onConfirm, returnF
                 aria-label="未能确认的链接"
               >
                 <strong>有 {summary.failed} 条链接无法确认</strong>
-                <span>这些链接不会被清理。请检查数据库状态或稍后重新扫描。</span>
+                <span>这些链接会保留，请稍后重新扫描。</span>
                 {previewErrors.length > 0 ? (
                   <ul className="invalid-link-cleanup-errors">
                     {previewErrors.map((item, index) => (
@@ -5703,7 +5732,7 @@ function InlineMergeDialog({ dialog, loading, onClose }) {
         </section>
 
         <section className="merge-section">
-          <h3>组合链接</h3>
+          <h3>编辑链接文本和地址</h3>
           <div className="merge-builder-row">
             <input aria-label="显示文本" readOnly={busy} value={builderText} onChange={(event) => setBuilderText(event.target.value)} placeholder="显示文本" />
             <input aria-label="链接地址" readOnly={busy} value={builderLink} onChange={(event) => setBuilderLink(event.target.value)} placeholder="链接地址" />
@@ -5733,7 +5762,7 @@ function InlineMergeDialog({ dialog, loading, onClose }) {
             <Button className="secondary" disabled={busy || !cookingText} onClick={() => {
               setCookingText("");
               focusCooking();
-            }}>清空内容</Button>
+            }}>清空最终内容</Button>
           </div>
         </section>
 

@@ -123,7 +123,7 @@ var __MN_NATIVE_QUICK_COMMENT_MNCommentManagerAddon = (function () {
       completeEditing(controller, s, operation);
       if (!operation.ended) NSTimer.scheduledTimerWithTimeInterval(0.5, false, function () {
         if (active(controller, s) && s.operation === operation && !operation.ended) {
-          editingFailed(controller, s, new Error("输入结束尚未确认，正文已保留，请完成组词后重试"));
+          editingFailed(controller, s, new Error("正文已保留。请先完成输入法选词，再重试。"));
         }
       });
     } catch (error) { editingFailed(controller, s, error); }
@@ -366,7 +366,7 @@ var __MN_NATIVE_QUICK_COMMENT_MNCommentManagerAddon = (function () {
     s.input.text = current.submission && current.submission.status !== "failed" ? current.submission.text : current.draft;
     s.input.accessibilityLabel = "评论内容"; s.input.delegate = controller;
     s.body.addSubview(s.input);
-    s.placeholder = label(s.body, "回车换行，点按顶栏添加评论", 18, muted); s.placeholder.userInteractionEnabled = false;
+    s.placeholder = label(s.body, "回车换行，点按添加", 18, muted); s.placeholder.userInteractionEnabled = false;
     s.error = label(s.body, "", 12, dark ? "#ffb4ae" : "#b03e38"); s.error.numberOfLines = 0;
     if (current.supportsHandwriting) {
       s.handwriting = button(controller, s.panel, "✎", current.handwritingViaCard ? "在卡片编辑器中新建手写" : "新增手写评论", "mncmNativeHandwriting");

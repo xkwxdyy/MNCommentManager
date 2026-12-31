@@ -58,16 +58,16 @@ it('previews all comments and sends one guarded move only on release, then undoe
   expect(calls()).toHaveLength(1);
   expect(calls()[0][1]).toEqual({ noteId: 'drag-card', indices: [0], targetIndex: 5, expectedStructure: structureSignature(saved.comments), expectedRevision: '1' });
   expect(snapshot.comments[4].text).toBe('起点'); expect($('.cm-drag-overview')).toBeNull();
-  await click($('[aria-label="撤销拖动移动"]'));
+  await click($('[aria-label="撤销拖动排序"]'));
   expect(calls()[1][1]).toMatchObject({ indices: [4], targetIndex: 0, expectedRevision: '2' });
-  expect(snapshot.comments.map(c => c.text)).toEqual(saved.comments.map(c => c.text)); expect($('[aria-label="撤销拖动移动"]')).toBeNull();
+  expect(snapshot.comments.map(c => c.text)).toEqual(saved.comments.map(c => c.text)); expect($('[aria-label="撤销拖动排序"]')).toBeNull();
 });
 
 it('supports consecutive guarded undo and keyboard endpoints', async () => {
   await key(' ', grip(0)); await key('End'); await key('Enter');
   await key(' ', grip(0)); await key('End'); await key('Enter');
   expect(calls()).toHaveLength(2);
-  await click($('[aria-label="撤销拖动移动"]')); await click($('[aria-label="撤销拖动移动"]'));
+  await click($('[aria-label="撤销拖动排序"]')); await click($('[aria-label="撤销拖动排序"]'));
   expect(snapshot.comments.map(c => c.text)).toEqual(saved.comments.map(c => c.text));
 });
 
@@ -114,7 +114,7 @@ it('refreshes a rejected mutation and never offers a speculative undo', async ()
   MNBridge.send.mockImplementation((command, payload) => command === 'moveComments' ? Promise.reject(new Error('评论列表已变化')) : normal(command, payload));
   await key(' ', grip(0)); await key('End'); await key('Enter');
   expect(MNBridge.send).toHaveBeenCalledWith('refreshCurrentNote');
-  expect($('[aria-label="撤销拖动移动"]')).toBeNull(); expect(snapshot).toBe(saved);
+  expect($('[aria-label="撤销拖动排序"]')).toBeNull(); expect(snapshot).toBe(saved);
 });
 
 it('does not apply a late receipt to a different card', async () => {
@@ -124,7 +124,7 @@ it('does not apply a late receipt to a different card', async () => {
   await key(' ', grip(0)); await key('End'); await key('Enter');
   await act(async () => window.__MNCommentManagerNativeSync(JSON.stringify({ snapshot: { ...saved, noteId: 'next-card', noteTitle: '下一卡片' } })));
   await act(async () => resolve());
-  expect($('[aria-label="撤销拖动移动"]')).toBeNull(); expect(host.textContent).toContain('下一卡片');
+  expect($('[aria-label="撤销拖动排序"]')).toBeNull(); expect(host.textContent).toContain('下一卡片');
 });
 
 it('bounds rendered overview rows for large lists', async () => {

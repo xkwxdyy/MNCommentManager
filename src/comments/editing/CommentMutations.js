@@ -1109,7 +1109,7 @@ var __MN_COMMENT_MUTATIONS__ = (function () {
           (fresh.author || "") !== (source.author || "") || (fresh.field ?? null) !== (source.field ?? null) ||
           (fresh.fieldLabel === true) !== (source.fieldLabel === true) ||
           (folded && !foldApi.read(note).comments[end]?.collapsed)) {
-        throw new Error("新评论的作者、字段或折叠状态未通过回读校验");
+        throw new Error("无法确认新评论的作者、内容字段或折叠状态是否正确。");
       }
       staged = reorderRowKey(fresh);
       const moved = before.slice();
@@ -2429,9 +2429,9 @@ var __MN_COMMENT_MUTATIONS__ = (function () {
           try { removeCommentsByIndices(note, indices); } catch (error) { writeError = error; }
           const fresh = getNoteOrThrow(card.id);
           const rows = getRawNote(fresh).comments;
-          if (!Array.isArray(rows) || card.excerpt !== __MN_COMMENT_DATA__.hasKeepFirstExcerpt(fresh)) throw new Error("主摘录或评论列表未通过回读校验");
+          if (!Array.isArray(rows) || card.excerpt !== __MN_COMMENT_DATA__.hasKeepFirstExcerpt(fresh)) throw new Error("无法确认主摘录或评论列表是否正确，请检查卡片。");
           const removed = countVerifiedSuffixRemovals(card.keys, rows.map(reorderRowKey), keep);
-          if (removed === null) throw new Error("保留内容或评论顺序未通过回读校验");
+          if (removed === null) throw new Error("请核对卡片中保留的内容和评论顺序，暂时无法确认结果。");
           stats.removedComments += removed;
           if (removed !== indices.length) throw writeError || new Error(`共 ${indices.length} 条评论，已确认删除 ${removed} 条`);
           stats.changed++;
@@ -2559,7 +2559,7 @@ var __MN_COMMENT_MUTATIONS__ = (function () {
           if (readCardTitle(note) !== title) throw new Error("卡片标题已变化，请重新确认");
           let writeError;
           try { getRawNote(note).noteTitle = ""; } catch (error) { writeError = error; }
-          if (readCardTitle(getNoteOrThrow(id)) !== "") throw writeError || new Error("宿主未确认清空卡片标题");
+          if (readCardTitle(getNoteOrThrow(id)) !== "") throw writeError || new Error("无法确认标题是否已清空，请在 MarginNote 中查看卡片。");
           changedNotes.push(note);
           stats.changed++;
           refreshNote(note);
@@ -2635,7 +2635,7 @@ var __MN_COMMENT_MUTATIONS__ = (function () {
     };
     const changedNotes = [];
 
-    withUndoGrouping("批量去掉所有链接", { notes: targetNotes }, () => {
+    withUndoGrouping("批量删除所有纯卡片链接评论", { notes: targetNotes }, () => {
       targetNotes.forEach((note) => {
         try {
           const linkIndices = getPureLinkCommentIndices(note);

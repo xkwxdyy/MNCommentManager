@@ -92,7 +92,7 @@ export default function QuickComment() {
     window.__MNQuickCommentRecoverOpen = () => {
       if (!alive.current || closing.current || confirmed.current) return;
       presentationRequested.current = false;
-      if (!current.current) { locked.current = true; setReady(true); setError('输入会话尚未就绪，正在重新读取'); setPhase('load-error'); loadState(); }
+      if (!current.current) { locked.current = true; setReady(true); setError('正在重新读取目标卡片，请稍候。'); setPhase('load-error'); loadState(); }
       setPresentationRecovery(value => value + 1);
     };
     window.addEventListener('resize', updateViewport);
@@ -171,7 +171,7 @@ export default function QuickComment() {
           const element = input.current;
           const cleanup = () => { clearTimeout(timer); element.removeEventListener('compositionend', ended); };
           const ended = () => { cleanup(); timer = setTimeout(resolve, 0); };
-          let timer = setTimeout(() => { cleanup(); reject(new Error('中文组词尚未结束，正文已保留，请完成组词后再次关闭')); }, 500);
+          let timer = setTimeout(() => { cleanup(); reject(new Error('正文已保留。请先完成输入法选词，再关闭窗口。')); }, 500);
           pendingCompositionClose.current = () => { cleanup(); reject(new Error('输入窗口已关闭')); };
           element.addEventListener('compositionend', ended);
           element.blur();
@@ -256,7 +256,7 @@ export default function QuickComment() {
     if (!alive.current || confirmed.current || closing.current || submission.current?.submissionId !== expected.submissionId) return;
     if (result?.sessionId !== current.current?.sessionId || result.noteId !== current.current?.noteId) throw new Error('返回的保存信息与当前输入窗口不符');
     if (!result.submission) {
-      locked.current = true; setPhase('uncertain'); setError('原提交尚未收到，可以重试同次提交；正文将保持原样'); return;
+      locked.current = true; setPhase('uncertain'); setError('上次发送的评论未收到。正文已保留，可以重新发送。'); return;
     }
     if (result.submission.submissionId !== expected.submissionId || result.submission.text !== expected.text || (result.submission.markdown === true) !== expected.markdown) throw new Error('返回的正文或评论类型与提交时不同，请核对原提交');
     if (result.submission.status === 'saved') { finish(result, expected); return; }
@@ -264,7 +264,7 @@ export default function QuickComment() {
       locked.current = false; setPhase('editing');
       submission.current = null;
       setError(result.submission.error || '本次提交失败，可以修改正文后重新提交'); focus();
-    } else { locked.current = true; setPhase('uncertain'); setError(result.submission.error || '保存结果待核对，请核对后继续'); }
+    } else { locked.current = true; setPhase('uncertain'); setError(result.submission.error || '请先核对评论是否已保存。'); }
   }
   async function submit() {
     if (locked.current || closing.current || pendingCompositionClose.current || !textValue.current.trim() || composing.current || !state) return;
@@ -313,7 +313,7 @@ export default function QuickComment() {
   }
   async function openHandwriting() {
     if (!current.current?.supportsHandwriting || locked.current || closing.current || pendingCompositionClose.current) return;
-    if (composing.current) { setError('请先完成当前组词，再打开手写编辑器'); return; }
+    if (composing.current) { setError('请先完成输入法选词，再打开手写编辑器。'); return; }
     locked.current = true;
     setError(''); setPhase('opening-handwriting');
     try {
@@ -358,7 +358,7 @@ export default function QuickComment() {
         <header><div className="quick-context"><Icon kind="add" /><div><h1 id="quick-title">添加评论</h1><p title={state?.noteTitle}>{state?.noteTitle || (phase === 'load-error' ? '未能读取目标卡片' : '正在读取卡片…')}</p></div></div>
           <button type="button" className="quick-icon quick-close" aria-label="关闭输入并保留草稿" title="关闭并保留草稿" disabled={busy} onClick={() => close(confirmed.current)}><Icon kind="close" /></button>
         </header>
-        <textarea ref={input} value={text} aria-label="评论内容" placeholder={phase === 'load-error' ? '重新读取目标卡片后即可输入评论…' : '记录此刻的想法…'} disabled={!state || locked.current} rows={4}
+        <textarea ref={input} value={text} aria-label="评论内容" placeholder={phase === 'load-error' ? '重新读取目标卡片后即可输入评论…' : '输入评论内容…'} disabled={!state || locked.current} rows={4}
           onFocus={() => { keyboardFocusMoved.current = false; }}
           onBlur={event => { if (event.relatedTarget) keyboardFocusMoved.current = true; }}
           onChange={event => change(event.target.value)} onKeyDown={keyDown}
@@ -376,7 +376,7 @@ export default function QuickComment() {
           }} />
         {error && (() => {
           const parts = splitQuickErrorCode(error);
-          return <div className="quick-error" role="alert"><span className="quick-error-copy"><span>{parts.text}</span>{parts.code ? <code className="quick-error-code">（{parts.code}）</code> : null}</span><span className="quick-error-actions">{phase === 'load-error' && <button type="button" onClick={() => { setPhase('loading'); setError(''); panel.current?.querySelector('.quick-close:not(:disabled)')?.focus({ preventScroll: true }); loadState(); }}>重新读取</button>}{phase === 'uncertain' && <><button onClick={check}>核对保存</button><button onClick={() => deliver(submission.current)}>重试同次提交</button></>}{phase === 'save-close-error' && <button onClick={() => close(true)}>关闭</button>}</span></div>;
+          return <div className="quick-error" role="alert"><span className="quick-error-copy"><span>{parts.text}</span>{parts.code ? <code className="quick-error-code">（{parts.code}）</code> : null}</span><span className="quick-error-actions">{phase === 'load-error' && <button type="button" onClick={() => { setPhase('loading'); setError(''); panel.current?.querySelector('.quick-close:not(:disabled)')?.focus({ preventScroll: true }); loadState(); }}>重新读取</button>}{phase === 'uncertain' && <><button onClick={check}>核对保存结果</button><button onClick={() => deliver(submission.current)}>重新发送这条评论</button></>}{phase === 'save-close-error' && <button onClick={() => close(true)}>关闭</button>}</span></div>;
         })()}
         <footer><span className="quick-hint">{markdown ? <b className="quick-mode-pill">Markdown</b> : null}按回车提交<span> · Shift＋回车换行</span></span><div className="quick-actions">
           {state?.supportsHandwriting && <button type="button" className="quick-icon" aria-label={state.handwritingViaCard ? "在卡片编辑器中新建手写" : "新增手写评论"} title={state.handwritingViaCard ? "在卡片编辑器中新建手写" : "新增手写评论"} disabled={locked.current} onClick={openHandwriting}><ActionIcon name="edit" size={22} /></button>}

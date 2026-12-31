@@ -20,7 +20,7 @@ var __MN_COMMENT_WORKFLOW_RUNNER__ = (function () {
     },
     {
       id: "removeAllLinkComments",
-      title: "去掉所有链接",
+      title: "删除所有纯卡片链接评论",
       dangerous: true,
       mutation: "removeAllLinkCommentsForNotes",
     },
@@ -84,7 +84,7 @@ var __MN_COMMENT_WORKFLOW_RUNNER__ = (function () {
     });
     __MN_COMMENT_WORKFLOW_REGISTRY__.registerBuiltinAction({
       id: "convertSelectedHtmlToMarkdown",
-      title: "转换选中的 HTML 评论",
+      title: "将选中的 HTML 评论转为 Markdown",
       scope: "both",
       input: "selection",
       dangerous: true,
@@ -121,7 +121,7 @@ var __MN_COMMENT_WORKFLOW_RUNNER__ = (function () {
     });
     __MN_COMMENT_WORKFLOW_REGISTRY__.registerBuiltinAction({
       id: "reverseSelectedComments",
-      title: "反转选中评论排列",
+      title: "倒排选中的评论",
       scope: "both",
       input: "selection",
       dangerous: true,

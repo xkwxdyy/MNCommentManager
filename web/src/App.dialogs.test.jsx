@@ -197,7 +197,7 @@ it.each([
     MNBridge.send.mockImplementation(async (command, payload) => command === "saveWorkflow" ? reply : send(command, payload));
     await addActionIfNeeded();
     await click(button("保存"));
-    expect(host.querySelector('[role="alert"]')?.textContent).toContain("未确认");
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain("无法确认是否保存成功");
     expect(host.querySelectorAll('.workflow-step')).toHaveLength(2);
     expect(host.querySelector('.comment-type-choices input').checked).toBe(true);
     expect(host.querySelector('.workflow-save-state').textContent).toContain("尚未保存");
@@ -230,7 +230,7 @@ it("rejects a receipt for another workflow without replacing the current saved d
   await addFilter();
   await addActionIfNeeded();
   await click(button("保存"));
-  expect(host.querySelector('[role="alert"]').textContent).toContain("未确认");
+  expect(host.querySelector('[role="alert"]').textContent).toContain("无法确认是否保存成功");
   expect(host.querySelectorAll('.workflow-step')).toHaveLength(3);
   expect(host.querySelector('.workflow-save-state').textContent).toContain("未保存");
   expect(host.querySelectorAll('.workflow-list-item')).toHaveLength(1);
@@ -379,7 +379,7 @@ async function openRecordedBatch(saveReply, name = "录制回归") {
     mode: "batch", token: "batch-test", noteIds: ["note-a"], cards: [], catalog: [],
   } }));
   await click(button("开始录制"));
-  await click(button("执行当前操作"));
+  await click(button("执行操作（修改 1 张卡片）"));
   const input = host.querySelector('.batch-recording input');
   await act(async () => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, name);
@@ -441,7 +441,7 @@ it("preserves a hidden recording without keeping its old targets, close handler 
   expect(host.querySelector('.batch-editor-backdrop').hidden).toBe(true);
   expect(window.__MNCommentManagerNativeRequestClose).toBeUndefined();
   expect(document.activeElement).not.toBe(input);
-  expect(button("执行当前操作").disabled).toBe(true);
+  expect(host.querySelector(".batch-editor-grid .primary.wide").disabled).toBe(true);
   await act(async () => window.__MNCommentManagerNativeSync({ snapshot: {
     noteId: "single-between", noteTitle: "中途单卡", comments: [], excerpt: { present: false },
   } }));
@@ -457,7 +457,7 @@ it("preserves a hidden recording without keeping its old targets, close handler 
   expect(host.querySelector('.batch-recording input')).toBe(input);
   expect(input.value).toBe("录制回归");
   MNBridge.send.mockClear();
-  await click(button("执行当前操作"));
+  await click(host.querySelector(".batch-editor-grid .primary.wide"));
   expect(MNBridge.send).toHaveBeenCalledWith("runBatchWorkflow", expect.objectContaining({ token: "resumed-scope" }));
 });
 
@@ -575,7 +575,7 @@ it("does not record a completed execution from an earlier selection into the cur
   const send = MNBridge.send.getMockImplementation();
   MNBridge.send.mockImplementation((command, payload) => command === "runBatchWorkflow" ? response : send(command, payload));
   const priorSteps = [...host.querySelectorAll('.batch-recording > p > span')].map(node => node.textContent);
-  await click(button("执行当前操作"));
+  await click(host.querySelector(".batch-editor-grid .primary.wide"));
   await act(async () => window.__MNCommentManagerBatchNativeSync({ state: {
     mode: "batch", token: "replacement-scope", noteIds: ["new-a"], cards: [], catalog: [],
   } }));
@@ -589,7 +589,7 @@ it("discards an old selection preview after the editor is hidden and restored", 
   await openRecordedBatch({});
   const send = MNBridge.send.getMockImplementation();
   MNBridge.send.mockImplementation((command, payload) => command === "previewBatchWorkflow" ? response : send(command, payload));
-  await click(button("预览匹配"));
+  await click(button("预览匹配数量"));
   await act(async () => window.__MNCommentManagerBatchNativeSync(null));
   await act(async () => window.__MNCommentManagerBatchNativeSync({ state: {
     mode: "batch", token: "new-preview-scope", noteIds: ["new-a"], cards: [], catalog: [],
@@ -641,7 +641,7 @@ it.each([null, {}, { id: "only-id" }, { id: "bad", name: "录制回归", scope: 
     const input = await openRecordedBatch(reply);
     await click(button("保存工作流"));
     expect(input.value).toBe("录制回归");
-    expect(host.querySelector('.batch-recording-save-feedback[role="alert"]').textContent).toContain("未确认");
+    expect(host.querySelector('.batch-recording-save-feedback[role="alert"]').textContent).toContain("无法确认是否保存成功");
     expect(button("停止录制")).toBeTruthy();
     await click(host.querySelector('[data-batch-editor-close]'));
     expect(host.querySelector('.batch-recording-close-dialog')).not.toBeNull();
@@ -694,7 +694,7 @@ it.each(["scope", "name", "steps"])("retains recordings on mismatched %s", async
   }));
   await click(button("保存工作流"));
   expect(input.value).toBe("录制回归");
-  expect(host.querySelector('.batch-recording-save-feedback.error').textContent).toContain("未确认");
+  expect(host.querySelector('.batch-recording-save-feedback.error').textContent).toContain("无法确认是否保存成功");
   expect(MNBridge.send.mock.calls.filter(([cmd]) => cmd === "saveWorkflow")).toHaveLength(1);
 });
 
@@ -811,4 +811,15 @@ it("cancels long-press delete when the pointer drags outside the button bounds",
   } finally {
     vi.useRealTimers();
   }
+});
+
+it("keeps an unconfirmed Native recording write distinct from a failed write", async () => {
+  const input = await openRecordedBatch(() => {
+    throw Object.assign(new Error("无法确认工作流是否已保存。草稿已保留，请先核对工作流列表。"), { code: "WORKFLOW_SAVE_UNCONFIRMED" });
+  });
+  await click(button("保存工作流"));
+  expect(input.value).toBe("录制回归");
+  const text = host.querySelector(".batch-recording-save-feedback.error").textContent;
+  expect(text).toContain("请先核对工作流列表");
+  expect(text).not.toMatch(/保存失败|手动重试|。。/);
 });

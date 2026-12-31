@@ -168,7 +168,7 @@ describe("range and insertion selection modes", () => {
   it("ends a pending range when a toolbar selection command replaces it or Native switches cards", async () => {
     await click(button("选范围"));
     await click(checkbox(0));
-    await click(button("清空"));
+    await click(button("清空选择"));
     expect(button("选范围").getAttribute("aria-pressed")).toBe("false");
     expect(selectedIds()).toEqual([]);
     await click(button("选范围"));
@@ -189,11 +189,11 @@ describe("range and insertion selection modes", () => {
     await click(button("重置筛选"));
     expect(selectedIds()).toEqual(["comment-1"]);
 
-    await click(button("清空"));
+    await click(button("清空选择"));
     await click(host.querySelector("#native-excerpt input"));
     expect(host.querySelector(".selection-summary p").textContent).toBe("已选 摘录");
 
-    await click(button("清空"));
+    await click(button("清空选择"));
     await click(checkbox(0));
     await click(checkbox(2));
     await click(button("选择插入位置"));

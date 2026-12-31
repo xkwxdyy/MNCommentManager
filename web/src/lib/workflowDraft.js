@@ -132,7 +132,7 @@ function workflowIntegerError(value, label) {
 
 function selectorPositionError(position) {
   if (!position) return "";
-  if (position.mode === "single") return workflowIntegerError(position.index, "评论索引");
+  if (position.mode === "single") return workflowIntegerError(position.index, "评论位置（0 为首条，-1 为末条）");
   if (position.mode === "range") {
     return workflowIntegerError(position.start, "范围起点") || workflowIntegerError(position.end, "范围终点");
   }

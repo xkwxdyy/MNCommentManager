@@ -142,7 +142,7 @@ export default function HelpVideos() {
           </span>
           <span className="help-video-copy">
             <span className="help-video-title">AI 宣传视频（约 1 分钟）</span>
-            <span className="help-video-subtitle">快速了解评论整理、摘录与工作流亮点</span>
+            <span className="help-video-subtitle">查看如何整理评论、处理摘录和使用工作流</span>
           </span>
           <span className="help-video-trailing" aria-hidden="true">
             {openingId === "promo" ? "打开中…" : "↗"}
@@ -162,7 +162,7 @@ export default function HelpVideos() {
           </span>
           <span className="help-video-copy">
             <span className="help-video-title">入门讲解</span>
-            <span className="help-video-subtitle">从基础面板操作到浮动按钮与批处理全流程</span>
+            <span className="help-video-subtitle">学习面板操作、浮动按钮和批量处理</span>
           </span>
           <span className="help-video-trailing" aria-hidden="true">
             {openingId === "gettingStarted" ? "打开中…" : "↗"}

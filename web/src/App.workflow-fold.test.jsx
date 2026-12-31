@@ -73,7 +73,7 @@ it("preserves the pending action and draft if the receipt replaces its action ID
     ? { ...payload, id: "fold-workflow", steps: payload.steps.map((step) => step.kind === "action" ? { ...step, actionId: "unfoldSelectedComments" } : step) }
     : send(command, payload));
   await click(button("保存"));
-  expect(host.querySelector(".workflow-feedback.error").textContent).toContain("保存结果未确认");
+  expect(host.querySelector(".workflow-feedback.error").textContent).toContain("无法确认是否保存成功");
   expect(host.querySelector('[aria-label="添加工作流动作"]').textContent).toContain("折叠选中的评论");
 });
 

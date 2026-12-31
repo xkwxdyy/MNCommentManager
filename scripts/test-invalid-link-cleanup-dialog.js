@@ -420,7 +420,7 @@ function makeContext(send) {
   assert.ok(dialog.includes('role="alert"'));
   assert.ok(dialog.includes("重试扫描"));
   assert.ok(dialog.includes("只读扫描会继续，扫描结果不会再显示"));
-  assert.ok(dialog.includes("这些链接不会被清理"));
+  assert.ok(dialog.includes("这些链接会保留"));
   assert.ok(dialog.includes("summary.removable <= 0"));
   assert.ok(dialog.includes("!preview?.signature"), "the dangerous action must remain disabled without a preview signature");
   assert.ok(!dialog.includes("window.confirm"));

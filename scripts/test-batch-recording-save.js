@@ -242,7 +242,7 @@ function createDeferred() {
   assert.ok(!saveSource.includes("setBusy("), "workflow saving must not overload the batch execution busy state");
   assert.ok(!saveSource.includes("setSteps("), "U-18 must preserve the existing saved-draft step lifecycle rather than silently changing it");
 
-  const previewButton = batchSource.match(/<Button className="secondary wide" disabled=\{([^}]*)\} onClick=\{previewSelection\}>\{batchOperationKind === "preview" \? "预览中…" : "预览匹配"\}<\/Button>/);
+  const previewButton = batchSource.match(/<Button className="secondary wide" disabled=\{([^}]*)\} onClick=\{previewSelection\}>\{batchOperationKind === "preview" \? "预览中…" : "预览匹配数量"\}<\/Button>/);
   assert.ok(previewButton, "the preview button must remain discoverable and expose its pending label");
   assert.ok(!previewButton[1].includes("savingRecording"), "read-only preview remains independent from the recording save pending state");
   assert.ok(batchSource.includes('<Button data-batch-editor-close className="secondary" disabled={busy} onClick={requestEditorClose}>关闭</Button>'), "the editor must remain closable while saving through the explicit close guard");
