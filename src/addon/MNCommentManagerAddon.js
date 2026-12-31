@@ -668,7 +668,7 @@ function createMNCommentManagerAddon(mainPath) {
     runSingleKeepFirstContent: async function (sender) { await runSingleMenuAction(self, sender, "runKeepFirstContent", "只保留第一条内容失败"); },
     runSingleConvertHtmlToMarkdown: async function (sender) { await runSingleMenuAction(self, sender, "runConvertHtmlToMarkdown", "转换 HTML 评论失败"); },
     runSingleConvertToNoExcerpt: async function (sender) { await runSingleMenuAction(self, sender, "runConvertToNoExcerpt", "转为非摘录版失败"); },
-    runSingleRemoveAllLinks: async function (sender) { await runSingleMenuAction(self, sender, "runRemoveAllLinks", "去掉所有链接失败"); },
+    runSingleRemoveAllLinks: async function (sender) { await runSingleMenuAction(self, sender, "runRemoveAllLinks", "删除所有纯卡片链接评论失败"); },
     openSingleInvalidLinkMenu: function () { return __MN_DYNAMIC_COMMENT_ACTIONS__.openSingleInvalidLinkMenu(self); },
     backSingleInvalidLinkMenu: function () { return __MN_DYNAMIC_COMMENT_ACTIONS__.backSingleInvalidLinkMenu(self); },
     openSingleWorkflows: function (sender) { return __MN_DYNAMIC_COMMENT_ACTIONS__.openSingleWorkflows(self, sender); },
@@ -744,7 +744,7 @@ function createMNCommentManagerAddon(mainPath) {
         validateBatchMenuToken(self, sender);
         await __MN_BATCH_COMMENT_ACTIONS__.runRemoveAllLinks(self, sender);
       } catch (error) {
-        MNUtil.showHUD(`去掉所有链接失败：${error && error.message ? error.message : error}`);
+        MNUtil.showHUD(`删除所有纯卡片链接评论失败：${error && error.message ? error.message : error}`);
         console.log(`[MN Comment Manager] batch remove all links failed: ${error && error.message ? error.message : error}`);
       }
     },

@@ -2157,9 +2157,8 @@ button.pressing {
 }
 
 .workflow-list-item strong {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .workflow-list-item small,
@@ -2384,10 +2383,10 @@ button.pressing {
   outline-offset: 1px;
 }
 
+.workflow-step-options summary,
 .workflow-step-title {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
   font-size: 13px;
   font-weight: 650;
 }
@@ -3769,9 +3768,8 @@ button.pressing {
 }
 
 .dynamic-action-settings > label > span {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .dynamic-action-settings .html-select {

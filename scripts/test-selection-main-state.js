@@ -4,7 +4,9 @@ const path = require("path");
 const vm = require("vm");
 
 const root = path.join(__dirname, "..");
-const app = fs.readFileSync(path.join(root, "web", "src", "App.jsx"), "utf8");
+const app = fs.readFileSync(path.join(__dirname, "../web/src/lib/workflowDraft.js"), "utf8") + "\n" +
+  fs.readFileSync(path.join(__dirname, "../web/src/lib/commentProjection.js"), "utf8") + "\n" +
+  fs.readFileSync(path.join(root, "web", "src", "App.jsx"), "utf8");
 const styles = fs.readFileSync(path.join(root, "web", "src", "styles.css"), "utf8");
 
 function matchingBrace(text, openIndex) {

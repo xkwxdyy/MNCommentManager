@@ -72,17 +72,17 @@ export default function AddonUpdate() {
       <div className="settings-section-header"><h3>插件更新</h3></div>
       <dl className="addon-update-versions">
         <div><dt>当前运行版本</dt><dd>{state?.currentVersion ? `v${state.currentVersion}` : "尚未读取"}</dd></div>
-        <div><dt>{state?.result?.offline ? "离线资料版本" : "最新版本"}</dt><dd>{latest ? `v${latest}` : "尚未检查"}</dd></div>
+        <div><dt>{state?.result?.offline ? "离线记录的版本" : "最新版本"}</dt><dd>{latest ? `v${latest}` : "尚未检查"}</dd></div>
         <div><dt>最近检查</dt><dd>{state?.lastCheckedAt ? new Date(state.lastCheckedAt).toLocaleString() : "尚未检查"}</dd></div>
       </dl>
       <label className="dialog-check">
         <input type="checkbox" checked={state?.autoCheck !== false} disabled={!state || busy}
           onChange={event => run("setAddonUpdateAutoCheck", { autoCheck: event.target.checked })} />
-        <span><strong>启动时自动检查更新</strong><small>检查失败时保留正常编辑，仅在发现新版本时提醒；安装由手动操作触发。</small></span>
+        <span><strong>启动时自动检查更新</strong><small>发现新版本时会提醒你，是否安装由你决定。检查失败不影响编辑。</small></span>
       </label>
       <div className="addon-update-actions">
         <button type="button" className="secondary" title={checkLabel} aria-label={checkLabel} disabled={(!state && !error) || busy || !!state?.installedVersion} onClick={() => run(state ? "checkAddonUpdate" : "getAddonUpdateState")}>
-          <svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="M16 8a6 6 0 1 0 0 4M16 3v5h-5" /></svg>
+          <svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="M16 8a6 6 0 1 0 0 4M16 3v5h-5" /></svg>{checkLabel}
         </button>
         <button type="button" className="secondary" disabled={!state || busy} onClick={() => run("getAddonChangelog")}>更新说明</button>
         <button type="button" className="primary" disabled={!canInstall} onClick={() => run("installAddonUpdate", { version: latest })}>下载并安装</button>

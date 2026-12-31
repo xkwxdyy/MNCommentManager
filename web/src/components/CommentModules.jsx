@@ -98,18 +98,19 @@ export function ModuleSettingsDialog({ settings, noteId, readError, onSave, onCl
     } catch (e) { setError(e.message || String(e)); } finally { setBusy(false); }
   };
   return <Modal title="模块划分" busy={busy} onClose={onClose}>
-    <p>单卡片设置优先于全局默认。修改方案规则会影响采用该方案的其他卡片。</p>
+    <p>当前卡片可单独选方案。修改方案规则会影响所有使用它的卡片。</p>
     {(readError || conflict) ? <p className="dialog-error" role="alert">{readError || '模块配置已变化，请取消后重新打开设置。'}</p> : null}
     <label>设置范围<HtmlSelect value={scope} disabled={busy} onChange={e => setScope(e.target.value)}><option value="global">全局默认</option><option value="card">当前卡片</option></HtmlSelect></label>
+    <label className="module-inline-label"><input type="checkbox" checked={includeTitle} disabled={busy} onChange={e => setChoice({ profileId, includeTitle: e.target.checked })} />选择整个模块时也选中标题</label>
     <label>划分方案<HtmlSelect value={profileId} disabled={busy} onChange={e => setChoice({ profileId: e.target.value, includeTitle })}>{profiles.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</HtmlSelect></label>
-    <fieldset disabled={busy}><legend>方案规则</legend>
+    <fieldset disabled={busy}><legend>方案规则（所有使用此方案的卡片）</legend>
       {['html','nested','text'].includes(profile.mode) ? <><label>匹配方式<HtmlSelect value={profile.match} onChange={e => updateProfile({ match: e.target.value })}><option value="all">全部匹配</option><option value="exact">精确匹配</option><option value="prefix">前缀匹配</option><option value="contains">包含匹配</option></HtmlSelect></label>
       {profile.match !== 'all' ? <label>匹配文本<input value={profile.value} maxLength={2000} onChange={e => updateProfile({ value: e.target.value })} /></label> : null}</> : null}
-      {['markdown','nested'].includes(profile.mode) ? <div className="module-levels">标题级别{[1,2,3,4,5,6].map(level => <label key={level}><input type="checkbox" checked={profile.levels.includes(level)} onChange={e => updateProfile({ levels: e.target.checked ? [...profile.levels, level].sort() : profile.levels.filter(n => n !== level) })} />H{level}</label>)}<p>兼容 HtmlMD 的 method 和 level 标记。</p></div> : null}
+      {['markdown','nested'].includes(profile.mode) ? <div className="module-levels">标题级别{[1,2,3,4,5,6].map(level => <label key={level}><input type="checkbox" checked={profile.levels.includes(level)} onChange={e => updateProfile({ levels: e.target.checked ? [...profile.levels, level].sort() : profile.levels.filter(n => n !== level) })} />H{level}</label>)}<p>也能识别 HtmlMD 标题。</p></div> : null}
     </fieldset>
-    <label className="module-inline-label"><input type="checkbox" checked={includeTitle} disabled={busy} onChange={e => setChoice({ profileId, includeTitle: e.target.checked })} />整组选择包含结构标题</label>
-    {scope === 'global' && override ? <p>当前卡片已有覆盖设置，全局默认更改不会替换该覆盖。</p> : null}
+    {scope === 'global' && override ? <p>当前卡片有单独设置，更改全局默认不会影响它。</p> : null}
     {error ? <p className="dialog-error" role="alert">{error}</p> : null}
+    {profiles !== base.profiles && <p>保存后，修改过的规则将影响所有使用相应方案的卡片。</p>}
     <div className="dialog-actions"><button type="button" className="secondary" disabled={busy} onClick={onClose}>取消</button>{override ? <button type="button" className="secondary" disabled={busy || !!readError || conflict} onClick={() => save(true)}>恢复全局默认</button> : null}<button type="button" className="primary" disabled={busy || !!readError || conflict} onClick={() => save(false)}>{busy ? '保存中…' : '保存'}</button></div>
   </Modal>;
 }
@@ -191,7 +192,7 @@ export function ModuleCommentList({ tree, comments, visibleComments, matchingCom
         {state.checked ? <button type="button" className="comment-fold-button module-comment-fold" aria-expanded={!folded} aria-label={`${folded ? '展开' : '折叠'}模块评论：${node.title}`} title={enabledFold ? `${folded ? '展开' : '折叠'}模块内所选评论（包含筛选隐藏成员）` : '宿主未支持折叠，或超过 200 条评论'} disabled={loading || !enabledFold} onClick={() => onFold(ids,!folded)}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg></button> : null}
         <ModuleCheckbox label={`选择模块：${node.title}${includeTitle ? '（含标题）' : '（仅正文）'}`} checked={state.checked} partial={state.partial} disabled={loading || !ids.length} onChange={() => onSelect(toggleIds(selected,ids),hiddenCount)} />
         <strong className="comment-module-title" title={node.title}>{node.title}</strong><span className="module-count" title={`模块共 ${node.end-node.start} 条评论`}>{node.end-node.start}</span>
-        {hiddenCount ? <span className="module-hidden-count" title="整组选择包含筛选隐藏成员">隐藏 {hiddenCount}</span> : null}
+        {hiddenCount ? <span className="module-hidden-count" title="整组选中时也会选中被筛选隐藏的评论">隐藏 {hiddenCount}</span> : null}
         <IconButton label={`上移模块：${node.title}`} disabled={loading || !canMoveUp} onClick={() => onAction('reorder',{moduleId:node.id,direction:'up'}).catch(() => {})} name="arrow-up" />
         <IconButton label={`下移模块：${node.title}`} disabled={loading || !canMoveDown} onClick={() => onAction('reorder',{moduleId:node.id,direction:'down'}).catch(() => {})} name="arrow-down" />
         <details className="module-menu" onToggle={e => {
@@ -202,7 +203,7 @@ export function ModuleCommentList({ tree, comments, visibleComments, matchingCom
       </header>
       <div id={`${node.id}-content`} hidden={closed}>
         {closed ? null : contents.map((item,i) => item.child ? renderNode(item.child) : (rows.has(item.index) ? <div key={`row-${i}`}>{rows.get(item.index)}</div> : null))}
-        {node.items.length === 0 && node.children.length === 0 ? <p className="module-empty">模块正文为空</p> : !hasMatch ? <p className="module-empty">当前筛选隐藏模块内容</p> : null}
+        {node.items.length === 0 && node.children.length === 0 ? <p className="module-empty">模块正文为空</p> : !hasMatch ? <p className="module-empty">当前筛选条件下没有可见的模块内容</p> : null}
       </div>
       {closed ? <p className="module-empty">模块内容已隐藏 · {node.end-node.start} 条评论</p> : null}
     </section>;

@@ -38,7 +38,7 @@ for (const kind of ['content', 'order', 'revision', 'index', 'target']) {
 }
 {
   const f = fixture(); f.ignore();
-  assert.throws(() => f.ctx.__MN_COMMENT_MUTATIONS__.moveComments('n', [0], 3, f.guard()), /未能确认/);
+  assert.throws(() => f.ctx.__MN_COMMENT_MUTATIONS__.moveComments('n', [0], 3, f.guard()), /MarginNote 未执行排序，无法确认评论是否已移动/);
 }
 {
   const f = fixture();

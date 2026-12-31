@@ -23,7 +23,12 @@ beforeEach(async () => {
   MNBridge.send.mockReset();
   MNBridge.send.mockImplementation(async (command, payload) => {
     if (command === 'getCurrentNoteComments') return { noteId: 'test', comments: [], excerpt: { present: false } };
-    if (command === 'getWorkflowActionCatalog') return [{ id: 'clearAllTitles', title: '清空所有标题', scope: 'both', compatible: true, builtin: true, parameterSchema: [] }];
+    if (command === 'getWorkflowActionCatalog') return [{ id: 'clearAllTitles', title: '清空所有标题', scope: 'both', compatible: true, builtin: true, parameterSchema: [] },
+      { id: 'test.required', title: '填写标题', scope: 'both', compatible: true,
+        parameterSchema: [{ key: 'text', type: 'string', required: true, label: '标题' }] },
+      { id: 'mergeSelectedComments', title: '合并评论', input: 'selection', scope: 'both', compatible: true,
+        parameterSchema: [{ key: 'destination', type: 'enum', default: 'comment', label: '目标',
+          choices: [{ value: 'comment', label: '生成一条评论' }, { value: 'excerpt', label: '合并到原生摘录' }] }] }];
     if (command === 'getWorkflowTemplates') return [clone(template)];
     if (command === 'listWorkflows') return clone(workflows);
     if (command === 'saveWorkflow') {
@@ -84,8 +89,8 @@ it('copies a default without changing the original or inheriting its menu rank',
 });
 it('loads a factory template into a dirty draft and writes only after save', async () => {
   await click(host.querySelector('.workflow-secondary-actions summary'));
-  await choose('出厂工作流模板', template.id);
-  await click(host.querySelector('[aria-label="载入出厂模板"]'));
+  await choose('默认工作流模板', template.id);
+  await click(host.querySelector('[aria-label="载入默认配置"]'));
   expect(workflows[0].name).toBe('已修改的默认操作');
   expect(host.querySelector('.workflow-save-state').textContent).toBe('有未保存更改');
   await click(find('保存'));
@@ -98,7 +103,7 @@ it('keeps the draft if the native receipt drops a menu setting', async () => {
   const send = MNBridge.send.getMockImplementation();
   MNBridge.send.mockImplementation(async (command, payload) => command === 'saveWorkflow' ? { ...payload, menu: undefined } : send(command, payload));
   await click(find('保存'));
-  expect(host.querySelector('.workflow-feedback.error').textContent).toContain('保存结果未确认');
+  expect(host.querySelector('.workflow-feedback.error').textContent).toContain('无法确认是否保存成功');
   expect(host.querySelector('[aria-label="单选菜单展示位置"]').textContent).toContain('不在菜单中显示');
   expect(host.querySelector('.workflow-save-state').textContent).toBe('有未保存更改');
 });
@@ -156,7 +161,7 @@ it('explains when an already-restored template requires no additional save', asy
   workflows[0] = clone(template);
   await click(find('关闭')); await click(find('工作流'));
   await openSecondaryActions();
-  await click(host.querySelector('[aria-label="载入出厂模板"]'));
+  await click(host.querySelector('[aria-label="载入默认配置"]'));
   expect(host.querySelector('.workflow-feedback').textContent).toContain('无需再次保存');
   expect(find('保存').disabled).toBe(true);
   expect(workflows).toHaveLength(2);
@@ -167,7 +172,7 @@ it('names a new workflow from its first selected action and opens its editing fi
   expect(document.activeElement).toBe(host.querySelector('.workflow-edit-fields input'));
   await choose('添加工作流动作', 'clearAllTitles');
   expect(host.querySelector('.workflow-edit-fields input').value).toBe('清空所有标题');
-  expect(host.querySelector('.workflow-pending-action').textContent).toContain('也可以直接保存');
+  expect(host.querySelector('.workflow-pending-action').textContent).toContain('直接保存会把“清空所有标题”加到末尾');
   await click(find('保存'));
   expect(saved.name).toBe('清空所有标题');
   expect(saved.steps).toHaveLength(1);
@@ -223,7 +228,7 @@ it('waits for another settings dialog to close before opening a requested workfl
   expect(host.querySelector('.workflow-manager')).toBeNull();
   expect(host.querySelector('.action-button-settings')).toBe(settings);
   expect(window.__MNCommentManagerRequestedView).toBe('workflow');
-  await click(find('完成'));
+  await click(host.querySelector(".action-button-settings-footer button"));
   expect(host.querySelector('.workflow-manager')).not.toBeNull();
   expect(window.__MNCommentManagerRequestedView).toBe('');
 });
@@ -244,4 +249,40 @@ it('updates an automatic name if the first action changes and preserves a name e
   expect(host.querySelector('.workflow-edit-fields input').value).toBe('已确认的菜单名称');
   await click(find('保存'));
   expect(saved.name).toBe('已确认的菜单名称');
+});
+
+it('warns about a pending whole-card step and shows the actual merge destination', async () => {
+  await click(host.querySelector('[data-workflow-create]'));
+  await click(find('添加评论筛选'));
+  await choose('添加工作流动作', 'clearAllTitles');
+  expect(host.querySelector('.workflow-pending-action').textContent).toContain('处理整张卡片');
+  await choose('添加工作流动作', 'mergeSelectedComments');
+  expect(host.querySelector('.workflow-pending-action').textContent).not.toContain('处理整张卡片');
+  await click(find('添加步骤'));
+  const details = host.querySelector('.workflow-step-options');
+  expect(details.querySelector('summary').textContent).toContain('生成一条评论');
+  await click(details.querySelector('summary'));
+  await chooseHtmlOption(details.querySelector('[role=combobox]'), '1');
+  await click(details.querySelector('summary'));
+  expect(details.open).toBe(false);
+  expect(details.querySelector('summary').textContent).toContain('合并到原生摘录');
+});
+
+it('keeps a required parameter open and focused after the first character', async () => {
+  await click(host.querySelector('[data-workflow-create]'));
+  await choose('添加工作流动作', 'test.required');
+  await click(find('添加步骤'));
+  const details = host.querySelector('.workflow-step-options');
+  expect(details.open).toBe(true);
+  const input = details.querySelector('input');
+  input.focus();
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, '甲');
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  expect(details.querySelector('summary').textContent).toContain('甲');
+  expect(details.open).toBe(true);
+  expect(document.activeElement).toBe(input);
+  await click(details.querySelector('summary'));
+  expect(details.open).toBe(false);
 });

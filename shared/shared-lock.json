@@ -1,0 +1,11 @@
+{
+  "modules": [
+    {
+      "source": "Tooling/public/shared-jsb/mnutils-capability-guard.js",
+      "sourceTier": "public",
+      "path": "src/shared/mnutils-capability-guard.js",
+      "version": 1,
+      "sha256": "f53c64ef40f686d4a8ea45c580bc93337705795feff5f44554aa6ff989715614"
+    }
+  ]
+}

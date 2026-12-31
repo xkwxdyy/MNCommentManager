@@ -13,7 +13,7 @@ const click = async node => { expect(node).toBeTruthy(); await act(async () => n
 const arrow = () => host.querySelector('[aria-label="下移摘录"]');
 const notice = () => host.querySelector('[role="dialog"]');
 const setting = () => [...host.querySelectorAll(".action-button-settings label")]
-  .find(node => node.textContent.includes("移动摘录时显示转换提示"))?.querySelector("input");
+  .find(node => node.textContent.includes("移动摘录前确认转换"))?.querySelector("input");
 const moves = () => MNBridge.send.mock.calls.filter(([command]) => command === "moveContentSelection");
 
 async function mount() {
@@ -99,7 +99,7 @@ it("persists no-more-notices, retains it after remount, and allows re-enabling i
   await click(arrow()); expect(notice()).toBeNull();
   await click(button("设置")); expect(setting().checked).toBe(false);
   await click(setting()); expect(settings.showExcerptMoveNotice).toBe(true);
-  await click(button("完成"));
+  await click(host.querySelector(".action-button-settings-footer button"));
   await nextExcerpt(); await click(arrow());
   expect(notice().textContent).toContain("移动摘录前需转换卡片");
 });

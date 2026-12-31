@@ -131,7 +131,7 @@ export function attachTwoFingerSelection(element, options) {
     const points = touches(event);
     // A fresh single contact also recovers after a lost release on app switch.
     if (points.length === 1 && !session) blocked = false;
-    if (points.length > 2) { cancel('额外触点已取消多选'); blocked = true; return; }
+    if (points.length > 2) { cancel('检测到其他触点，多选已取消'); blocked = true; return; }
     if (points.length !== 2 || blocked || session || options.disabled?.()) return;
     if (points.some(p => p.touchType === 'stylus' || !element.contains(p.target || event.target) || interactive(p.target || event.target)) || interactive(event.target)) { blocked = true; return; }
     const point = centroid(points);
@@ -139,13 +139,13 @@ export function attachTwoFingerSelection(element, options) {
     const anchor = options.hitTest(point.y, { start: true, x: point.x });
     if (anchor === null || anchor === undefined || !ids.includes(anchor)) { blocked = true; options.onFinish?.(); return; }
     // If the browser has already committed scrolling, fail without a selection.
-    if (!event.cancelable) { report('当前滚动已接管触摸，请抬手后同时放下双指'); blocked = true; options.onFinish?.(); return; }
+    if (!event.cancelable) { report('页面正在滚动。请抬手，再同时放下两根手指'); blocked = true; options.onFinish?.(); return; }
     event.preventDefault();
     options.onClaim?.();
     const selection = options.getSelection(), baseline = new Set(selection);
     session = { baseline, selection, anchor, ids, positions: new Map(ids.map((id, i) => [id, i])), anchorPosition: ids.indexOf(anchor), appliedEnd: null, remove: baseline.has(anchor), origins: points.map(p => ({ identifier: p.identifier, clientX: p.clientX, clientY: p.clientY })), touchIds: points.map(p => p.identifier).sort().join(','), y: point.y, active: false, dirty: false };
     suppressUntil = Date.now() + 500;
-    report('已检测双指，纵向滑动后开始多选');
+    report('请用双指上下滑动开始多选');
   };
   const move = event => {
     if (!continueSession()) return;
@@ -173,14 +173,14 @@ export function attachTwoFingerSelection(element, options) {
       flush();
       const active = session?.active;
       session = null; stopFrame(); options.onFinish?.(); suppressUntil = Date.now() + 500;
-      report(active ? '双指选择完成，选区已保留' : '双指未达到滑动阈值，选区保持原样');
+      report(active ? '双指选择完成，选区已保留' : '双指滑动距离不足，选区未变');
       blocked = points.length > 0;
     }
     if (points.length === 0) blocked = false;
   };
   // An extra finger may land outside the pane. Observe only interruption events
   // on the document; ordinary single-finger scrolling remains untouched.
-  const extraContact = event => { if (session && touches(event).length > 2) { cancel('额外触点已取消多选'); blocked = true; } };
+  const extraContact = event => { if (session && touches(event).length > 2) { cancel('检测到其他触点，多选已取消'); blocked = true; } };
   const touchCancel = event => { cancel(); blocked = touches(event).length > 0; };
   const loseFocus = () => cancel('页面已离开，恢复原有选区');
   const visibility = () => { if (element.ownerDocument.hidden) loseFocus(); };

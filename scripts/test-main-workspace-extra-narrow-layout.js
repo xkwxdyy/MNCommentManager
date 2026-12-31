@@ -6,7 +6,8 @@ const root = path.join(__dirname, "..");
 const cssPath = process.env.MNCM_STYLES_PATH || path.join(root, "web", "src", "styles.css");
 const appPath = process.env.MNCM_APP_PATH || path.join(root, "web", "src", "App.jsx");
 const styles = fs.readFileSync(cssPath, "utf8");
-const app = fs.readFileSync(appPath, "utf8");
+const app = fs.readFileSync(path.join(__dirname, "../web/src/lib/commentProjection.js"), "utf8") + "\n" +
+  fs.readFileSync(appPath, "utf8");
 
 function matchingBrace(text, openIndex) {
   let depth = 0;

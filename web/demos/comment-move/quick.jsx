@@ -188,7 +188,7 @@ function App() {
         </section>}
       </div></div>
       <div className={`q-feedback ${notice ? 'q-has-notice' : ''}`}>
-        <span role="status">{gesture ? gesture.cancelled ? '松手取消移动' : '正在预览，松手后一次移动。' : notice || (active ? '点按箭头微调，拖动中间控件快速定位。' : '点按卡片中的评论，开始移动。')}</span>
+        <span role="status">{gesture ? gesture.cancelled ? '松手取消移动' : '正在预览，松手后移动。' : notice || (active ? '点按箭头微调，拖动中间控件快速定位。' : '点按卡片中的评论，开始移动。')}</span>
         {history.length > 0 && <Action name="undo" label="撤销移动" onClick={undo} />}
       </div>
     </section>

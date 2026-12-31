@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "contractVersion": 1,
+  "addonId": "marginnote.extension.mncommentmanager",
+  "panel": "web-dist/handwriting/index.html",
+  "events": [
+    "practice",
+    "comments"
+  ],
+  "marginnote_version_min": "4.2.3",
+  "broadcastActions": [],
+  "bridgeRpc": [
+    "getCurrentNoteComments",
+    "getFormatBrushPreview"
+  ],
+  "urlSchemes": [
+    "app://",
+    "mnaddon://bridge?payload="
+  ],
+  "jsbClasses": [
+    "MNCommentManagerAddon",
+    "MNNativeQuickCommentController_MNCommentManagerAddon",
+    "MNQuickCommentController_MNCommentManagerAddon",
+    "MNWebPanelController_MNCommentManagerAddon"
+  ],
+  "frozenLegacy": [
+    "MNCommentManagerAddon",
+    "MNNativeQuickCommentController_MNCommentManagerAddon",
+    "MNQuickCommentController_MNCommentManagerAddon",
+    "MNWebPanelController_MNCommentManagerAddon"
+  ],
+  "vendorMNUtils": false
+}

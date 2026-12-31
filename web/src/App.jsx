@@ -18,7 +18,7 @@ import WorkflowParameters from "./components/WorkflowParameters";
 import { CommentFoldButton, CommentFoldStatus, CommentFoldToolbar, CollapsedCommentPreview } from "./components/CommentFoldControls";
 import SelectionActionsPanel from "./components/SelectionActionsPanel";
 import { ModuleCommentList, ModuleSettingsDialog } from "./components/CommentModules";
-import { buildModules, effectiveSettings, excerptMoveSignature, plainText, structureSignature, validateSettings } from "./lib/commentModules.mjs";
+import { buildModules, effectiveSettings, excerptMoveSignature, structureSignature, validateSettings } from "./lib/commentModules.mjs";
 import {
   getMoveState,
   getVirtualPositionForComment,
@@ -27,769 +27,32 @@ import {
 } from "./lib/contentSelection";
 import { renderMarkdownToHtml } from "./lib/markdownRenderer";
 
-const TYPE_META = {
-  textComment: { label: "文本", filter: "text" },
-  tagComment: { label: "标签", filter: "text" },
-  markdownComment: { label: "Markdown", filter: "text" },
-  markdownLinkComment: { label: "Markdown", filter: "text" },
-  HtmlComment: { label: "HTML", filter: "html" },
-  linkComment: { label: "卡片链接", filter: "link" },
-  summaryComment: { label: "概要链接", filter: "link" },
-  imageComment: { label: "图片", filter: "image" },
-  imageCommentWithDrawing: { label: "图片+手写", filter: "image" },
-  drawingComment: { label: "手写", filter: "image" },
-  mergedImageComment: { label: "合并摘录", filter: "image" },
-  mergedImageCommentWithDrawing: { label: "合并摘录+手写", filter: "image" },
-  mergedChildMapComment: { label: "子脑图", filter: "other" },
-  mergedTextComment: { label: "合并文本", filter: "text" },
-  mergedMarkdownComment: { label: "合并 Markdown", filter: "text" },
-  blankTextComment: { label: "空文本", filter: "text" },
-  blankImageComment: { label: "空图片", filter: "image" },
-  audioComment: { label: "音频", filter: "audio" },
-  unknownComment: { label: "未知", filter: "other" },
-};
-
-const FILTERS = [
-  { key: "all", label: "全部" },
-  { key: "text", label: "文本" },
-  { key: "image", label: "图片" },
-  { key: "link", label: "链接" },
-  { key: "html", label: "HTML" },
-  { key: "audio", label: "音频" },
-  { key: "other", label: "其他" },
-];
-
-const LINK_DIRECTION_LABELS = {
-  both: "双向",
-  "one-way": "单向",
-};
-
-const INVALID_LINK_CLEANUP_MODE_LABELS = {
-  card: "纯卡片链接",
-  markdown: "Markdown 行内链接",
-  all: "全部失效链接",
-};
-
-const INLINE_MERGE_TYPES = new Set([
-  "textComment",
-  "markdownComment",
-  "markdownLinkComment",
-  "tagComment",
-  "linkComment",
-  "summaryComment",
-  "mergedTextComment",
-  "mergedMarkdownComment",
-]);
-
-const LINK_FOCUS_LONG_PRESS_MS = 520;
-
-// Apple Pencil contact is reported as pointerType=pen or Touch.touchType=stylus.
-// Keep finger/mouse timing unchanged, while giving Pencil a larger hold window
-// so a slightly slow tap does not become a long press.
-function getLongPressDelay(event, baseMs) {
-  const pointerType = String(event?.pointerType || '').toLowerCase();
-  const touch = (event?.touches && event.touches[0]) || (event?.changedTouches && event.changedTouches[0]);
-  const touchType = String(touch?.touchType || '').toLowerCase();
-  const isPencil = pointerType === 'pen' || pointerType === 'stylus' || touchType === 'stylus';
-  return isPencil ? Math.min(Number(baseMs) + 220, 760) : Number(baseMs);
-}
-
-const RICH_COMMENT_META = { label: "富文本", filter: "html" };
-// The copied-format chip points back to its source row while that row is unchanged.
-function isRichClipboardSource(snapshot, comment) {
-  const clip = snapshot?.richText?.clipboard;
-  return !!clip && !!clip.noteId && clip.noteId === snapshot.noteId && clip.index === comment.index && clip.text === comment.text;
-}
-
-function getTypeMeta(comment) {
-  if (comment?.type === "textComment" && comment?.capabilities?.isMarkdown) {
-    return TYPE_META.markdownComment;
-  }
-  if (
-    comment?.type === "HtmlComment" &&
-    (comment?.capabilities?.isRichRtf || (comment?.richFormat && !comment?.capabilities?.isHtmlMarkup))
-  ) {
-    return RICH_COMMENT_META;
-  }
-  return TYPE_META[comment?.type] || TYPE_META.unknownComment;
-}
-
-function normalizeError(error) {
-  if (!error) return "操作失败，请重试";
-  if (typeof error === "string") return error;
-  const message = error.message || JSON.stringify(error);
-  return error.code ? `${message}（${error.code}）` : message;
-}
-
-function nonNegativeCount(value) {
-  if (value === undefined || value === null || value === "") return null;
-  const count = Number(value);
-  return Number.isFinite(count) && count >= 0 ? count : null;
-}
-
-function buildBatchExecutionFailure(result, workflow, getStepTitle) {
-  const workflowSteps = Array.isArray(workflow?.steps) ? workflow.steps : [];
-  const resultSteps = Array.isArray(result?.stepResults) ? result.stepResults : [];
-  const failedStep = result?.failedStep && typeof result.failedStep === "object" ? result.failedStep : {};
-  const candidateIndex = Number(failedStep.index);
-  const fallbackIndex = Math.max(0, Math.min(
-    Math.max(workflowSteps.length - 1, 0),
-    Math.max(resultSteps.length - 1, 0),
-  ));
-  const failedIndex = Number.isInteger(candidateIndex) && candidateIndex >= 0
-    ? candidateIndex
-    : fallbackIndex;
-  const totalSteps = Math.max(workflowSteps.length, resultSteps.length, failedIndex + 1, 1);
-  const failedDefinition = workflowSteps[failedIndex] || {};
-  const resolvedTitle = typeof getStepTitle === "function" ? getStepTitle(failedDefinition) : "";
-  const details = failedStep.result && typeof failedStep.result === "object" ? failedStep.result : {};
-  const allErrors = Array.isArray(details.errors)
-    ? details.errors.map((item) => ({
-      noteId: String(item?.noteId || ""),
-      message: String(item?.message || item?.error || "").trim(),
-    })).filter((item) => item.message)
-    : [];
-  const directError = String(failedStep.error || details.error || "").trim();
-  const counts = [
-    { key: "total", label: "涉及卡片", value: nonNegativeCount(details.total) },
-    { key: "changed", label: "已修改", value: nonNegativeCount(details.changed) },
-    { key: "skipped", label: "已跳过", value: nonNegativeCount(details.skipped) },
-    { key: "failed", label: "失败", value: nonNegativeCount(details.failed) },
-  ].filter((item) => item.value !== null);
-
-  return {
-    statusMessage: String(result?.statusMessage || `批量操作已在第 ${failedIndex + 1} 步停止`),
-    failedStepNumber: failedIndex + 1,
-    totalSteps,
-    completedSteps: Math.min(failedIndex, totalSteps),
-    failedStepTitle: String(
-      failedStep.title ||
-      resolvedTitle ||
-      failedStep.actionId ||
-      failedDefinition.actionId ||
-      "当前步骤",
-    ),
-    steps: workflowSteps.map((step, index) => ({
-      number: index + 1,
-      title: String(typeof getStepTitle === "function" ? getStepTitle(step) : step?.actionId || `步骤 ${index + 1}`),
-      status: index < failedIndex ? "completed" : index === failedIndex ? "failed" : "pending",
-    })),
-    directError: directError || (allErrors.length === 0 ? "部分卡片处理失败，本次工作流已停止" : ""),
-    errors: allErrors.slice(0, 3),
-    remainingErrorCount: Math.max(0, allErrors.length - 3),
-    counts,
-  };
-}
-
-async function runRecoverableDialogSubmission(onConfirm, args, onSuccess, onError) {
-  try {
-    await onConfirm(...args);
-    onSuccess();
-    return true;
-  } catch (error) {
-    onError(normalizeError(error));
-    return false;
-  }
-}
-
-function runCloseBeforeDialogConfirmation(onClose, onConfirm, args) {
-  onClose();
-  return onConfirm(...args);
-}
-
-function applyActionButtonSettingsForSession(current, sessionId, settings) {
-  return current?.sessionId === sessionId ? { ...current, values: settings } : current;
-}
-
-function applyInvalidLinkCleanupForSession(current, sessionId, changes) {
-  return current?.sessionId === sessionId ? { ...current, ...changes } : current;
-}
-
-function summarizeInvalidLinkCleanupPreview(preview) {
-  const removableCardLinks = nonNegativeCount(preview?.removableCardLinks) ?? 0;
-  const removableMarkdownLinks = nonNegativeCount(preview?.removableMarkdownLinks) ?? 0;
-  const affectedCards = nonNegativeCount(preview?.affectedCards) ?? 0;
-  const errors = Array.isArray(preview?.errors)
-    ? preview.errors.map((item) => ({
-      index: nonNegativeCount(item?.index),
-      message: String(item?.message || item?.error || "").trim(),
-    })).filter((item) => item.message)
-    : [];
-  const failed = Math.max(nonNegativeCount(preview?.failed) ?? 0, errors.length);
-  return {
-    removableCardLinks,
-    removableMarkdownLinks,
-    removable: removableCardLinks + removableMarkdownLinks,
-    affectedCards,
-    failed,
-    errors,
-  };
-}
-
-async function persistActionButtonSetting(onChange, onReload, key, nextValue, label) {
-  let updateError = null;
-  let settings = null;
-  const matches = (value) => Array.isArray(nextValue)
-    ? Array.isArray(value) && value.length === nextValue.length && value.every((id, index) => id === nextValue[index])
-    : value === nextValue;
-
-  try {
-    settings = await onChange({ [key]: nextValue });
-  } catch (error) {
-    updateError = error;
-  }
-
-  if (settings && matches(settings[key])) {
-    return { kind: "success", message: `“${label}”已保存`, settings };
-  }
-
-  try {
-    const refreshed = await onReload();
-    if (refreshed && matches(refreshed[key])) {
-      return {
-        kind: updateError ? "warning" : "success",
-        message: updateError
-          ? `“${label}”已生效，但保存回执异常：${normalizeError(updateError)}。已重新核对当前设置。`
-          : `“${label}”已保存并完成核对`,
-        settings: refreshed,
-      };
-    }
-    const detail = updateError ? `：${normalizeError(updateError)}` : "";
-    return {
-      kind: "error",
-      message: `“${label}”未能保存${detail}。已重新读取当前设置，请重试。`,
-      settings: refreshed,
-    };
-  } catch (reloadError) {
-    const detail = updateError
-      ? `保存未确认：${normalizeError(updateError)}`
-      : `“${label}”的保存结果与请求不一致`;
-    return {
-      kind: "error",
-      message: `${detail}；重新读取当前设置也失败：${normalizeError(reloadError)}。请关闭后重新打开核对。`,
-      settings: null,
-    };
-  }
-}
-
-function createEmptyWorkflowDraft() {
-  return { id: "", name: "新工作流", scope: "both", steps: [] };
-}
-
-function cloneWorkflowDraft(workflow) {
-  const source = workflow && typeof workflow === "object" ? workflow : createEmptyWorkflowDraft();
-  try {
-    return JSON.parse(JSON.stringify(source));
-  } catch (_) {
-    return createEmptyWorkflowDraft();
-  }
-}
-
-function stableWorkflowDraftValue(value) {
-  if (Array.isArray(value)) return value.map((item) => stableWorkflowDraftValue(item));
-  if (value && typeof value === "object") {
-    return Object.keys(value).sort().reduce((result, key) => {
-      const item = value[key];
-      if (item === undefined || typeof item === "function" || typeof item === "symbol") return result;
-      result[key] = stableWorkflowDraftValue(item);
-      return result;
-    }, {});
-  }
-  if (typeof value === "number" && !Number.isFinite(value)) return null;
-  if (value === undefined || typeof value === "function" || typeof value === "symbol") return null;
-  return value;
-}
-
-function workflowDraftSignature(workflow) {
-  const source = workflow && typeof workflow === "object" ? workflow : createEmptyWorkflowDraft();
-  const steps = Array.isArray(source.steps) ? source.steps.map((step) => (
-    step?.kind === "select"
-      ? { kind: "select", selector: stableWorkflowDraftValue(step.selector || {}) }
-      : {
-        kind: "action",
-        actionId: String(step?.actionId || ""),
-        options: stableWorkflowDraftValue(step?.options || {}),
-      }
-  )) : [];
-  return JSON.stringify({
-    id: String(source.id || ""),
-    name: String(source.name || ""),
-    scope: source.scope === "single" || source.scope === "both" ? source.scope : "batch",
-    steps,
-    menu: ["single", "batch"].map((mode) => ({
-      position: source.menu?.[mode]?.position || "submenu",
-      order: source.menu?.[mode]?.order ?? null,
-    })),
-  });
-}
-
-function routeWorkflowDraftTransition(hasUnsavedChanges, transition, queueTransition, applyTransition) {
-  if (!transition) return false;
-  if (hasUnsavedChanges) {
-    queueTransition(transition);
-    return false;
-  }
-  applyTransition(transition);
-  return true;
-}
-
-function buildWorkflowMutationCloseConfirmation(kind, name) {
-  const workflowName = clampText(String(name || "").trim(), 80) || "当前工作流";
-  const deleting = kind === "delete";
-  return {
-    kind: deleting ? "delete" : "save",
-    title: deleting ? "删除请求已发出，仍要关闭？" : "保存请求已发出，仍要关闭？",
-    description: deleting
-      ? `工作流「${workflowName}」的删除请求仍在处理。关闭管理器不会撤回该请求，最终结果可能在关闭后返回。`
-      : `工作流「${workflowName}」的保存请求仍在处理。关闭管理器不会撤回该请求，最终结果可能在关闭后返回。`,
-    note: "关闭后请重新打开工作流管理器核对最终结果；系统不会自动重试。",
-    cancelText: "继续等待",
-    confirmText: "仍然关闭",
-  };
-}
-
-function batchRecordingDraftSignature(name, steps) {
-  return JSON.stringify({
-    name: String(name || "").trim(),
-    steps: stableWorkflowDraftValue(Array.isArray(steps) ? steps : []),
-  });
-}
-
-function buildBatchRecordingCloseConfirmation({ saving, name, steps, savedSignature, feedback }) {
-  const fullName = String(name || "").trim();
-  const normalizedName = clampText(fullName, 80);
-  const normalizedSteps = Array.isArray(steps) ? steps : [];
-  const currentSignature = batchRecordingDraftSignature(fullName, normalizedSteps);
-
-  if (saving) {
-    return {
-      kind: "saving",
-      title: "保存请求已发出，仍要关闭？",
-      description: `工作流「${normalizedName || "未命名工作流"}」的保存请求已经发出。关闭编辑器不会撤回该请求，最终结果可能在关闭后返回。`,
-      note: "关闭后请到工作流管理器核对最终结果；系统不会自动重试。",
-      cancelText: "继续等待",
-      confirmText: "仍然关闭",
-    };
-  }
-
-  if (currentSignature === String(savedSignature || "")) return null;
-
-  const stepCount = normalizedSteps.length;
-  const draftLabel = stepCount > 0
-    ? `${normalizedName ? `名称“${normalizedName}”和 ` : ""}${stepCount} 个录制步骤`
-    : `工作流名称“${normalizedName || "未命名工作流"}”`;
-  const saveFailed = feedback?.kind === "error";
-
-  return {
-    kind: saveFailed ? "failed" : "unsaved",
-    title: saveFailed ? "放弃保存失败的录制草稿？" : "放弃未保存的录制草稿？",
-    description: saveFailed
-      ? `上次保存没有成功确认。当前${draftLabel}将丢失，且无法恢复。`
-      : `当前${draftLabel}尚未保存。关闭后将丢失，且无法恢复。`,
-    note: "系统不会自动保存或自动重试。",
-    cancelText: "继续编辑",
-    confirmText: "放弃并关闭",
-  };
-}
-
-function clampText(text, maxLength = 360) {
-  const source = String(text || "");
-  if (source.length <= maxLength) return source;
-  return `${source.slice(0, maxLength).trimEnd()}...`;
-}
-
-function snapshotViewState(snapshot) {
-  const current = snapshot && typeof snapshot === "object" ? snapshot : makeEmptySnapshot();
-  const error = String(current.error || "").trim();
-  if (current.noteId) return { phase: "ready", error: "" };
-  if (/没有读取到当前卡片|请先选中一张卡片/.test(error)) {
-    return { phase: "unselected", error };
-  }
-  if (error) return { phase: "error", error };
-  return { phase: "unselected", error: "" };
-}
-
-function prefersReducedMotion() {
-  try {
-    return typeof window !== "undefined"
-      && typeof window.matchMedia === "function"
-      && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  } catch (_) {
-    return false;
-  }
-}
-
-function scrollElementIntoView(element, block = "start") {
-  if (!element || typeof element.scrollIntoView !== "function") return false;
-  element.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", block });
-  return true;
-}
-
-function isTextPreviewTruncated(text, maxLength) {
-  const source = String(text || "");
-  return source.length > maxLength || source.split(/\r\n?|\n/).length > 8;
-}
-
-function hasSelectedTextWithin(element) {
-  const selection = window.getSelection?.();
-  if (!element || !selection || selection.isCollapsed) return false;
-  for (let index = 0; index < selection.rangeCount; index += 1) {
-    if (selection.getRangeAt(index).intersectsNode(element)) return true;
-  }
-  return false;
-}
-
-function normalizeImageSource(comment) {
-  if (!comment?.imageBase64) return "";
-  if (/^data:/i.test(comment.imageBase64)) return comment.imageBase64;
-  return `data:${comment.imageMimeType || "image/jpeg"};base64,${comment.imageBase64}`;
-}
-
-function getCommentMediaSources(comment) {
-  const sources = [];
-  const imageSource = normalizeImageSource(comment);
-  const drawingSource = String(comment?.drawingPreviewDataURI || "").trim();
-  if (imageSource) sources.push({ key: "image", src: imageSource, alt: `评论 #${comment.index}` });
-  if (drawingSource && drawingSource !== imageSource) {
-    sources.push({ key: "drawing", src: drawingSource, alt: `评论 #${comment.index} 的手写预览` });
-  }
-  return sources;
-}
-
-function getExcerptTypeLabel(excerpt) {
-  if (excerpt?.type === "text") return "文本摘录";
-  if (excerpt?.type === "image") return "图片摘录";
-  if (excerpt?.type === "audio") return "音频摘录";
-  if (excerpt?.type === "video") return "视频摘录";
-  return "原生摘录";
-}
-
-function getExcerptConversionError(excerpt) {
-  const reason = excerpt?.conversion?.reason;
-  if (reason === "noParent") return "当前摘录卡没有父卡片，无法转为非摘录版";
-  if (reason === "unsupportedMedia") return "当前音频或视频摘录暂不支持转为非摘录版";
-  return "当前卡片没有可转换的文本或图片摘录";
-}
-
-function commentText(comment) {
-  return comment?.text || comment?.htmlText || "";
-}
-
-function commentSearchText(comment) {
-  return [
-    Number.isSafeInteger(comment?.index) ? `#${comment.index}` : "",
-    comment?.type,
-    getTypeMeta(comment).label,
-    commentText(comment),
-    comment?.linkedNoteTitle,
-    comment?.originalType,
-    comment?.lifecycleStage,
-    comment?.linkDirection,
-  ].filter(Boolean).join(" ").toLowerCase();
-}
-
-function canComment(comment, capability) {
-  return !!(comment?.capabilities && comment.capabilities[capability]);
-}
-
-function allSelectedCan(comments, capability) {
-  return comments.length > 0 && comments.every((comment) => canComment(comment, capability));
-}
-
-function anySelectedCan(comments, capability) {
-  return comments.some((comment) => canComment(comment, capability));
-}
-
-function getSelectionHint(comments) {
-  if (comments.length === 0) return "尚未选择";
-  const textCount = comments.filter((comment) => canComment(comment, "canCopyText")).length;
-  const imageCount = comments.filter((comment) => canComment(comment, "canCopyImage")).length;
-  const linkCount = comments.filter((comment) => canComment(comment, "canFocusLink")).length;
-  const parts = [`${comments.length} 条`];
-  if (textCount) parts.push(`${textCount} 文本`);
-  if (imageCount) parts.push(`${imageCount} 图片`);
-  if (linkCount) parts.push(`${linkCount} 链接`);
-  return parts.join(" / ");
-}
-
-function sortedSetValues(set) {
-  return Array.from(set).sort((a, b) => a - b);
-}
-
-function formatSelectionCount(excerptSelected, commentCount) {
-  if (excerptSelected && commentCount === 0) return "已选 摘录";
-  return `已选 ${excerptSelected ? "摘录 + " : ""}${commentCount} 条评论`;
-}
-
-function suppressPressDefaults(event) {
-  event.preventDefault();
-  event.stopPropagation();
-  window.getSelection?.()?.removeAllRanges?.();
-}
-
-function releasePressCapture(event) {
-  event.preventDefault();
-  event.stopPropagation();
-  const target = event.currentTarget;
-  if (target?.releasePointerCapture && event.pointerId !== undefined) {
-    try {
-      target.releasePointerCapture(event.pointerId);
-    } catch (_) {
-      // Pointer capture may already be released after cancel/leave.
-    }
-  }
-  window.getSelection?.()?.removeAllRanges?.();
-}
-
-function isPointerOutsideTarget(event) {
-  const rect = event?.currentTarget?.getBoundingClientRect?.();
-  if (!rect || (rect.width === 0 && rect.height === 0)) return false;
-  return Number.isFinite(event.clientX) && Number.isFinite(event.clientY) && (
-    event.clientX < rect.left ||
-    event.clientX > rect.right ||
-    event.clientY < rect.top ||
-    event.clientY > rect.bottom
-  );
-}
-
-function handleQuickActionKeyboardEvent(event, action) {
-  const isEnter = event.key === "Enter";
-  const isSpace = event.key === " " || event.key === "Spacebar";
-  if (!isEnter && !isSpace) return;
-  event.preventDefault();
-  event.stopPropagation();
-  const shouldActivate = (isEnter && event.type === "keydown" && !event.repeat) ||
-    (isSpace && event.type === "keyup");
-  if (shouldActivate && typeof action === "function") action();
-}
-
-// React handlers and document listeners both receive composition keystrokes.
-function isComposingKeyEvent(event) {
-  const nativeEvent = event?.nativeEvent || event;
-  return nativeEvent?.isComposing === true || nativeEvent?.keyCode === 229;
-}
-
-const DIALOG_FOCUSABLE_SELECTOR = [
-  "a[href]",
-  "button:not([disabled])",
-  "input:not([disabled])",
-  "select:not([disabled])",
-  "textarea:not([disabled])",
-  "summary",
-  '[tabindex]:not([tabindex="-1"])',
-].join(",");
-
-function getDialogFocusableElements(dialogElement) {
-  if (!dialogElement || typeof dialogElement.querySelectorAll !== "function") return [];
-  return Array.from(dialogElement.querySelectorAll(DIALOG_FOCUSABLE_SELECTOR)).filter((element) => {
-    if (!element || element.disabled === true || element.hidden === true || element.tabIndex < 0 ||
-      element.getAttribute?.("aria-hidden") === "true" || String(element.getAttribute?.("type") || "").toLowerCase() === "hidden") return false;
-    for (let ancestor = element.parentElement; ancestor && ancestor !== dialogElement; ancestor = ancestor.parentElement) {
-      if (ancestor.hidden || ancestor.getAttribute?.("aria-hidden") === "true") return false;
-      if (ancestor.tagName === "DETAILS" && !ancestor.open) {
-        const summary = Array.from(ancestor.children).find((child) => child.tagName === "SUMMARY");
-        if (!summary?.contains(element)) return false;
-      }
-    }
-    return true;
-  });
-}
-
-function keepFocusWithinDialog(event, dialogElement) {
-  if (event?.key !== "Tab" || !dialogElement) return false;
-  const focusableElements = getDialogFocusableElements(dialogElement);
-  const activeElement = dialogElement.ownerDocument?.activeElement || null;
-  const firstElement = focusableElements[0] || dialogElement;
-  const lastElement = focusableElements[focusableElements.length - 1] || dialogElement;
-  const activeIndex = focusableElements.indexOf(activeElement);
-  let nextElement = null;
-
-  if (focusableElements.length === 0 || !dialogElement.contains?.(activeElement) || activeIndex === -1) {
-    nextElement = event.shiftKey ? lastElement : firstElement;
-  } else if (event.shiftKey && activeElement === firstElement) {
-    nextElement = lastElement;
-  } else if (!event.shiftKey && activeElement === lastElement) {
-    nextElement = firstElement;
-  }
-
-  if (!nextElement || typeof nextElement.focus !== "function") return false;
-  event.preventDefault();
-  nextElement.focus();
-  return true;
-}
-
-function focusInitialDialogControl(dialogElement, preferredTarget = null) {
-  if (!dialogElement) return false;
-  const target = preferredTarget && typeof preferredTarget.focus === "function"
-    ? preferredTarget
-    : getDialogFocusableElements(dialogElement)[0] || dialogElement;
-  if (!target || typeof target.focus !== "function") return false;
-  target.focus();
-  return true;
-}
-
-function restoreFocusAfterDialogClose(target, fallbackTarget = null) {
-  const targetCanFocus = !!target && typeof target.focus === "function";
-  const explicitFallbackCanFocus = !!fallbackTarget && typeof fallbackTarget.focus === "function";
-  if (!targetCanFocus && !explicitFallbackCanFocus) return;
-  const restore = () => {
-    const closestFallback = targetCanFocus && typeof target.closest === "function"
-      ? target.closest(".comment-card")
-      : null;
-    const fallback = explicitFallbackCanFocus ? fallbackTarget : closestFallback;
-    const focusTarget = targetCanFocus && target.isConnected !== false && target.disabled !== true && !target.closest?.("[hidden]")
-      ? target
-      : fallback;
-    if (!focusTarget || focusTarget.isConnected === false || typeof focusTarget.focus !== "function") return;
-    // A delayed close receipt must not take focus from a newly opened dialog.
-    const dialogs = focusTarget.ownerDocument?.querySelectorAll?.('[role="dialog"][aria-modal="true"]') || [];
-    const activeDialog = dialogs[dialogs.length - 1];
-    if (activeDialog && !activeDialog.contains(focusTarget)) return;
-    focusTarget.focus();
-  };
-  if (typeof requestAnimationFrame === "function") requestAnimationFrame(restore);
-  else setTimeout(restore, 0);
-}
-
-function isPureMarginNoteLinkText(text) {
-  return /^marginnote\d*(?:app)?:\/\/note\/[^\s]+$/i.test(String(text || "").trim());
-}
-
-function extractMarginNoteUrlNoteId(url) {
-  const source = String(url || "").trim();
-  const withoutQuery = source.split(/[?#]/)[0];
-  const match = withoutQuery.match(/^marginnote\d*(?:app)?:\/\/note\/([0-9A-Fa-f-]{36})(?:\/[^\s]*)?$/i);
-  return match?.[1] ? match[1].toUpperCase() : "";
-}
-
-function getMarkdownLinks(comment) {
-  return Array.isArray(comment?.markdownLinks) ? comment.markdownLinks : [];
-}
-
-function escapeMarkdownLinkText(text) {
-  return String(text || "").replace(/\]/g, "\\]");
-}
-
-function escapeMarkdownLinkUrl(url) {
-  return String(url || "").replace(/\)/g, "%29").trim();
-}
-
-function splitListMarkerForInlineLink(text) {
-  const rawText = String(text || "");
-  const match = rawText.match(/^(\s*-\s+)(\S[\s\S]*)$/);
-  if (!match) return { prefix: "", text: rawText };
-  return { prefix: match[1], text: match[2] };
-}
-
-function makeMarkdownInlineLink(text, url) {
-  const material = splitListMarkerForInlineLink(text);
-  const displayText = escapeMarkdownLinkText(material.text || "链接");
-  return `${material.prefix}[${displayText}](${escapeMarkdownLinkUrl(url)})`;
-}
-
-function getInlineMergeLinkUrl(comment) {
-  const text = commentText(comment).trim();
-  if (comment?.linkedNoteUrl) return comment.linkedNoteUrl;
-  if (isPureMarginNoteLinkText(text)) return text;
-  return "";
-}
-
-function getLinkedNoteDisplay(comment) {
-  if (!canComment(comment, "canFocusLink")) return null;
-  const rawText = commentText(comment).trim();
-  const url = comment?.linkedNoteUrl || (isPureMarginNoteLinkText(rawText) ? rawText : "");
-  const title = String(comment?.linkedNoteTitle || "").trim();
-  if (!title && !url) return null;
-  return {
-    title: title || "未命名卡片",
-    url,
-  };
-}
-
-function canInlineMergeComment(comment) {
-  if (!comment || !canComment(comment, "canCopyText")) return false;
-  return INLINE_MERGE_TYPES.has(comment.type);
-}
-
-function buildInlineMergeMaterial(comment, order) {
-  const text = commentText(comment);
-  const linkUrl = getInlineMergeLinkUrl(comment);
-  const isLink = !!linkUrl && (comment.type === "linkComment" || comment.type === "summaryComment");
-  const linkedTitle = isLink ? String(comment?.linkedNoteTitle || "").trim() : "";
-  const title = isLink ? (linkedTitle || linkUrl || text || "未命名卡片") : "";
-  const content = isLink ? (linkUrl && title !== linkUrl ? linkUrl : "") : text;
-  return {
-    index: comment.index,
-    order,
-    kind: isLink ? "link" : "text",
-    label: isLink ? "链接" : getTypeMeta(comment).label,
-    text,
-    linkUrl: linkUrl || text,
-    title,
-    content,
-    defaultText: isLink ? (linkUrl || text) : text,
-  };
-}
-
-function buildExcerptInlineMergeMaterial(excerpt) {
-  return {
-    index: "excerpt",
-    order: 0,
-    kind: "text",
-    label: "原生摘录",
-    text: excerpt?.text || "",
-    linkUrl: "",
-    title: "",
-    content: excerpt?.text || "",
-    defaultText: excerpt?.text || "",
-  };
-}
-
-function buildFieldGroups(comments) {
-  const groups = [];
-  let current = null;
-
-  const ensureCurrent = () => {
-    if (!current) {
-      current = {
-        id: "field-default",
-        name: "未分组",
-        anchorIndex: comments[0]?.index ?? 0,
-        comments: [],
-      };
-    }
-    return current;
-  };
-
-  comments.forEach((comment) => {
-    if (comment.type === "HtmlComment") {
-      if (current && (current.comments.length > 0 || current.id !== "field-default")) {
-        groups.push(current);
-      }
-      current = {
-        id: `field-${comment.index}`,
-        name: commentText(comment).replace(/<[^>]*>/g, "").trim() || "字段标题",
-        anchorIndex: comment.index,
-        comments: [],
-      };
-      return;
-    }
-    ensureCurrent().comments.push(comment);
-  });
-
-  if (current && (current.comments.length > 0 || current.id !== "field-default")) {
-    groups.push(current);
-  }
-  if (groups.length === 0 && comments.length > 0) {
-    groups.push({
-      id: "field-all",
-      name: "全部评论",
-      anchorIndex: comments[0].index,
-      comments,
-    });
-  }
-  return groups;
-}
+import {
+  createEmptyWorkflowDraft, cloneWorkflowDraft, workflowDraftSignature, routeWorkflowDraftTransition,
+  buildWorkflowMutationCloseConfirmation, batchRecordingDraftSignature, buildBatchRecordingCloseConfirmation, clampText,
+  selectorPositionError, selectorPositionLabel, selectorWithPosition,
+} from "./lib/workflowDraft";
+import {
+  normalizeError, buildBatchExecutionFailure, runRecoverableDialogSubmission, runCloseBeforeDialogConfirmation,
+  applyActionButtonSettingsForSession, applyInvalidLinkCleanupForSession, summarizeInvalidLinkCleanupPreview, persistActionButtonSetting,
+} from "./lib/batchFeedback";
+import {
+  LINK_FOCUS_LONG_PRESS_MS, getLongPressDelay, prefersReducedMotion, scrollElementIntoView,
+  hasSelectedTextWithin, suppressPressDefaults, releasePressCapture, isPointerOutsideTarget,
+  handleQuickActionKeyboardEvent, isComposingKeyEvent, getDialogFocusableElements, keepFocusWithinDialog,
+  focusInitialDialogControl, restoreFocusAfterDialogClose,
+} from "./lib/panelInteraction";
+import {
+  FILTERS, LINK_DIRECTION_LABELS, INVALID_LINK_CLEANUP_MODE_LABELS, isRichClipboardSource,
+  getTypeMeta, snapshotViewState, isTextPreviewTruncated, normalizeImageSource,
+  getCommentMediaSources, getExcerptTypeLabel, getExcerptConversionError, commentText,
+  commentSearchText, canComment, allSelectedCan, anySelectedCan,
+  sortedSetValues, formatSelectionCount, extractMarginNoteUrlNoteId, getMarkdownLinks,
+  makeMarkdownInlineLink, getInlineMergeLinkUrl, getLinkedNoteDisplay, canInlineMergeComment,
+  buildInlineMergeMaterial, buildExcerptInlineMergeMaterial, buildFieldGroups, isLosslessModuleTitleAnchor,
+  makeEmptySnapshot, getMarkdownLinkPressKey, getMatchingComments, getVisibleComments,
+  updateRichClipboard, sameFoldProjection,
+} from "./lib/commentProjection";
 
 function renderFilterRailIcon(filterKey) {
   switch (filterKey) {
@@ -842,50 +105,6 @@ function renderFilterRailIcon(filterKey) {
         </svg>
       );
   }
-}
-
-function normalizeTitleAnchorText(raw) {
-  const firstLine = String(raw || "").trim();
-  if (!firstLine) return "";
-  return plainText(
-    firstLine
-      .replace(/^-\s+/, "")
-      .replace(/^(#{1,6})\s+(.+?)\s*#*$/, "$2"),
-  ).replace(/\s+/g, " ").trim();
-}
-
-function isLosslessModuleTitleAnchor(comment, presentation, expectedTitle) {
-  if (expectedTitle === undefined || comment?.collapsed === true) return false;
-  if (!presentation || presentation.mediaSources.length > 0 || presentation.linkedDisplay || presentation.markdownLinks.length > 0) return false;
-  if (comment?.drawingPreviewPending || comment?.drawingPreviewError || comment?.capabilities?.hasImage || comment?.capabilities?.hasAudio) return false;
-  const raw = String(commentText(comment) || "").trim();
-  if (!raw || /[\r\n]/.test(raw)) return false;
-  const normalizedExpected = String(expectedTitle || "").replace(/\s+/g, " ").trim();
-  if (!normalizedExpected) return false;
-  return normalizeTitleAnchorText(raw) === normalizedExpected;
-}
-
-function makeEmptySnapshot() {
-  return {
-    noteId: "",
-    noteTitle: "",
-    excerpt: {
-      present: false,
-      type: "none",
-      text: "",
-      imageBase64: "",
-      imageMimeType: "",
-      conversion: { eligible: false, reason: "noExcerpt" },
-      capabilities: {},
-    },
-    comments: [],
-    handwritingPendingCount: 0,
-    error: "",
-  };
-}
-
-function getMarkdownLinkPressKey(comment, link, linkIndex) {
-  return `markdown:${comment.index}:${linkIndex}:${link.startIndex ?? ""}`;
 }
 
 function Button({ children, className = "", disabled = false, onClick, title, type = "button", ...props }) {
@@ -1182,23 +401,11 @@ function App() {
     comments.forEach((comment) => index.set(comment.index, commentSearchText(comment)));
     return index;
   }, [comments, hasSearch]);
-  const matchingComments = useMemo(() => {
-    if (!searchQuery && filter === "all") return comments;
-    return comments.filter((comment) => {
-      if (filter !== "all" && getTypeMeta(comment).filter !== filter) return false;
-      if (!searchQuery) return true;
-      return (commentSearchIndex.get(comment.index) || "").includes(searchQuery);
-    });
-  }, [commentSearchIndex, comments, filter, searchQuery]);
+  const matchingComments = useMemo(() => getMatchingComments(comments, filter, searchQuery, commentSearchIndex), [commentSearchIndex, comments, filter, searchQuery]);
   useEffect(() => {
     if (matchingComments.length === 0) setModuleActionModalOpen(false);
   }, [matchingComments.length]);
-  const visibleComments = useMemo(() => {
-    if (!moduleTree || hiddenModules.size === 0) return matchingComments;
-    const hiddenPositions = new Set();
-    moduleTree.flat.filter(n => hiddenModules.has(n.id)).forEach(n => comments.slice(n.start,n.end).forEach(c => hiddenPositions.add(c.index)));
-    return matchingComments.filter(c => !hiddenPositions.has(c.index));
-  }, [matchingComments, comments, moduleTree, hiddenModules]);
+  const visibleComments = useMemo(() => getVisibleComments(matchingComments, comments, moduleTree, hiddenModules), [matchingComments, comments, moduleTree, hiddenModules]);
   const hiddenSelectedCount = selectedIndices.length - visibleComments.filter((comment) => selected.has(comment.index)).length;
   const hasActiveFilter = filter !== "all" || search.trim().length > 0;
   const filterDescription = [
@@ -1339,7 +546,7 @@ function App() {
   const runCommand = async (command, payload, options = {}) => {
     const { message = "已完成", keepSelection = false, selectionAfter = null, refreshOnError = false, expectedNoteId = "", validateResult = null } = options;
     if (commandInFlightRef.current) {
-      const error = new Error("正在处理上一项操作，请稍候");
+      const error = new Error("上一项操作还没完成，请稍候");
       error.code = "MNCM_WEB_BUSY";
       notifyStatus(error.message);
       throw error;
@@ -1693,9 +900,7 @@ function App() {
               ? "手写内容转换完成，页面已自动刷新"
               : "已切换到当前卡片";
         const previous = currentViewRef.current;
-        const unchangedProjection = previous?.snapshot.noteId === payload.snapshot.noteId &&
-          previous.snapshot.commentFold?.supported === true && payload.snapshot.commentFold?.supported === true &&
-          previous.snapshot.commentFold.revision === payload.snapshot.commentFold.revision;
+        const unchangedProjection = sameFoldProjection(previous, payload.snapshot);
         applySnapshot(payload.snapshot, syncMessage, unchangedProjection ? previous.selection : null);
       } catch (error) {
         notifyStatus(normalizeError(error));
@@ -1722,7 +927,7 @@ function App() {
         validateResult(result) {
           if (result?.persisted !== true || !result.moduleSettings) throw new Error("模块配置未确认保存，设置草稿已保留");
           saved = validateSettings(result.moduleSettings);
-          if (saved.revision !== expectedRevision + 1 || JSON.stringify(saved) !== JSON.stringify({ ...validateSettings(settings), revision: expectedRevision + 1 })) throw new Error("模块配置保存回执不一致，请刷新后核对");
+          if (saved.revision !== expectedRevision + 1 || JSON.stringify(saved) !== JSON.stringify({ ...validateSettings(settings), revision: expectedRevision + 1 })) throw new Error("返回的模块设置与提交的内容不同，请刷新后核对");
         },
       });
     } catch (error) {
@@ -1874,7 +1079,7 @@ function App() {
           const saved = await persistActionButtonSetting(
             (changes) => MNBridge.send("updateActionButtonSettings", changes),
             () => MNBridge.send("getActionButtonSettings"),
-            "showExcerptMoveNotice", false, "移动摘录时显示转换提示",
+            "showExcerptMoveNotice", false, "移动摘录前确认转换",
           );
           if (appMountedRef.current && saved.settings) setShowExcerptMoveNotice(saved.settings.showExcerptMoveNotice !== false);
           if (saved.kind === "error") throw new Error(saved.message);
@@ -1904,7 +1109,7 @@ function App() {
   const moveSingleComment = async (commentIndex, direction, toEdge = false) => {
     const position = getCommentPosition(commentIndex);
     if (position < 0) {
-      notifyStatus("这条评论已不存在，请刷新后再试");
+      notifyStatus("找不到评论，请刷新后重试");
       return;
     }
 
@@ -2027,7 +1232,7 @@ function App() {
       focusManaged: true,
       closeBeforeConfirm: true,
       title: "删除原生摘录",
-      body: "删除所选原生摘录需要先把当前卡片转为非摘录版。转换并验证内容映射后，系统会删除完整选区。",
+      body: "将先把当前卡片转为非摘录版。核对内容后，会删除选中的摘录和评论。",
       confirmText: "转换并删除",
       danger: true,
       returnFocusTarget,
@@ -2435,11 +1640,11 @@ function App() {
           ? (forceMergeToExcerpt
             ? "当前仅选中图片摘录与 1 条文本评论，将先转换图片摘录并把结果设为新的文本摘录。"
             : "已选中的图片摘录会跳过；所选文本评论可继续合并，图片摘录只会在选择“合并到摘录”时转为普通合并摘录评论。")
-          : "原生文本摘录已包含在当前选区中；你也可以改为把结果写回文本摘录。")
+          : "已选中原生文本摘录，也可以将合并结果写回该摘录。")
         : "所选文本会合并成一条新的 Markdown 评论，原评论会被移除。"}${mergeDefaultLoadError ? `\n\n默认合并设置读取失败：${mergeDefaultLoadError}。本次先按未启用处理；手动切换后会重新核对保存结果。` : ""}`,
       inputLabel: "合并后的内容",
       inputValue: text,
-      checkboxLabel: "合并到摘录",
+      checkboxLabel: !canMergeToExcerpt || forceMergeToExcerpt ? "合并到摘录" : "合并到摘录（更改后将记住这项选择）",
       checkboxDescription: mergeToExcerptBlockedByMedia
         ? "音频/视频摘录暂不支持；请使用普通合并。"
         : mergeToExcerptBlockedByConversion
@@ -2558,7 +1763,7 @@ function App() {
     setDialog({
       kind: "editCommentText",
       title: `编辑评论 #${index}`,
-      body: "修改这条评论的文本内容；可切换 Markdown 解析或升级为自定义富文本样式。",
+      body: "编辑评论时，可以切换 Markdown 解析，也可以改用自定义富文本样式。",
       inputLabel: "评论内容",
       inputValue: commentText(current),
       checkboxLabel: current?.originalType === "LinkNote" ? undefined : "按 Markdown 格式解析",
@@ -2594,7 +1799,7 @@ function App() {
     setDialog({
       kind: "editCommentText",
       title: `编辑评论 #${index}`,
-      body: "修改这条评论的文本内容；可切换 Markdown 解析或升级为自定义富文本样式。",
+      body: "编辑评论时，可以切换 Markdown 解析，也可以改用自定义富文本样式。",
       inputLabel: "评论内容",
       inputValue: commentText(comment),
       checkboxLabel: comment?.originalType === "LinkNote" ? undefined : "按 Markdown 格式解析",
@@ -2627,7 +1832,7 @@ function App() {
     setDialog({
       kind: "editMarkdownLink",
       title: `编辑 #${comment.index} 的行内链接`,
-      body: "只替换这一个 Markdown 行内链接，评论里的其他内容保持不变。",
+      body: "仅替换选中的 Markdown 行内链接，评论中的其他内容不变。",
       commentIndex: comment.index,
       linkIndex,
       displayText: link.displayText || "",
@@ -2713,7 +1918,7 @@ function App() {
       clearInputText: "清空标题",
       checkboxLabel: "同时删除原卡片中的所选内容",
       checkboxDescription: excerptSelected
-        ? "源卡片会先转为非摘录版，再删除完整映射选区。"
+        ? "原卡片会先转为非摘录版，再删除所选的全部内容。"
         : "只删除当前卡片里的这些评论，不清理目标卡片中的反向链接。",
       checkboxDefault: false,
       confirmText: "创建子卡片",
@@ -2748,7 +1953,7 @@ function App() {
 
   const copySelectedImage = async () => {
     if (!hasOneSelection) {
-      notifyStatus("复制图片时只能选择 1 项图片内容");
+      notifyStatus("每次只能复制 1 张图片");
       return;
     }
     if (!selectedCanCopyImage) {
@@ -2774,12 +1979,12 @@ function App() {
     const noteId=snapshot.noteId;
     try {
       const result=await runCommand('copyRichCommentFormat',{noteId,sourceIndex:comment.index,expectedText:comment.text,expectedStyle:comment.richFormat.style},{keepSelection:true,expectedNoteId:noteId});
-      if(appMountedRef.current&&result?.state)setSnapshot(old=>({...old,richText:{...(old.richText||{}),...(old.noteId===noteId?result.state:{}),clipboard:result.state.clipboard}}));
+      if(appMountedRef.current&&result?.state)setSnapshot(old => updateRichClipboard(old, noteId, result.state));
     } catch (_) {}
   };
   const clearRichFormat = async () => {
     const noteId=snapshot.noteId;
-    try {const result=await runCommand('clearRichCommentFormat',{noteId},{keepSelection:true,expectedNoteId:noteId,message:''});if(appMountedRef.current&&result?.state)setSnapshot(old=>({...old,richText:{...(old.richText||{}),...(old.noteId===noteId?result.state:{}),clipboard:result.state.clipboard}}));}catch(_){}
+    try {const result=await runCommand('clearRichCommentFormat',{noteId},{keepSelection:true,expectedNoteId:noteId,message:''});if(appMountedRef.current&&result?.state)setSnapshot(old => updateRichClipboard(old, noteId, result.state));}catch(_){}
   };
   const openRichPaste = async (comment=null,trigger=document.activeElement,preselected=[]) => {
     if(loading||!snapshot.richText?.clipboard)return;
@@ -2861,7 +2066,7 @@ function App() {
 
   const rangeHint = rangePicking
     ? (rangeAnchor === null
-      ? "先点范围的第一项内容"
+      ? "请点选范围的起点"
       : (rangeAnchor === 0 && excerptPresent ? "起点为原生摘录，再点范围终点" : "已选择范围起点，再点范围终点"))
     : "";
   const selectionModeTitle = rangePicking
@@ -3288,7 +2493,7 @@ function App() {
         </aside>
 
         <div ref={commentPaneRef} className="comment-pane" id="comment-pane">
-          {canUndoDrag ? <div className="cm-drag-undo"><span>评论位置已更新</span><button type="button" className="ghost" aria-label="撤销拖动移动" title="撤销拖动移动" disabled={dragDisabled} onClick={() => execute(() => commitOverviewMove(snapshot, lastDrag.to, lastDrag.from, true))}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><path d="m8 4-5 5 5 5M3 9h11a6 6 0 0 1 0 12" /></svg></button></div> : null}
+          {canUndoDrag ? <div className="cm-drag-undo"><span>评论位置已更新</span><button type="button" className="ghost" aria-label="撤销拖动排序" title="撤销拖动排序" disabled={dragDisabled} onClick={() => execute(() => commitOverviewMove(snapshot, lastDrag.to, lastDrag.from, true))}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><path d="m8 4-5 5 5 5M3 9h11a6 6 0 0 1 0 12" /></svg></button></div> : null}
           {hasActiveFilter || rangePicking || insertMode ? (
             <div className="list-context" role="group" aria-label={rangePicking || insertMode ? "选择操作" : "筛选结果"}>
               {rangePicking || insertMode ? (
@@ -3485,7 +2690,7 @@ function App() {
                       || Boolean(snapshot.richText?.clipboard && !comment.capabilities?.isMedia && comment.type !== "linkComment" && comment.type !== "summaryComment")) ? (
                       <span className="rich-comment-actions">
                         {comment.capabilities?.isHtml && !comment.capabilities?.isHtmlMarkup && <>
-                          <Button className={`quick-action-btn rich-copy-format ${isRichClipboardSource(snapshot, comment) ? "is-format-source" : ""}`} aria-label={`复制评论 #${comment.index} 的格式`} title={!comment.richFormat?.supported?comment.richFormat?.reason:isRichClipboardSource(snapshot, comment)?'已复制这条评论的格式':'复制格式，可粘贴到其他评论或卡片'} disabled={loading||!comment.richFormat?.supported} onClick={event=>{event.stopPropagation();copyRichFormat(comment);}}><RichActionIcon name="copy"/></Button>
+                          <Button className={`quick-action-btn rich-copy-format ${isRichClipboardSource(snapshot, comment) ? "is-format-source" : ""}`} aria-label={`复制评论 #${comment.index} 的格式`} title={!comment.richFormat?.supported?comment.richFormat?.reason:isRichClipboardSource(snapshot, comment)?'已复制评论格式':'复制格式，可粘贴到其他评论或卡片'} disabled={loading||!comment.richFormat?.supported} onClick={event=>{event.stopPropagation();copyRichFormat(comment);}}><RichActionIcon name="copy"/></Button>
                           <Button className="quick-action-btn rich-edit-comment" aria-label={`编辑${meta.label}评论 #${comment.index}`} title={comment.richEditing?.supported?'编辑正文与格式':comment.richEditing?.reason||'当前评论暂不支持编辑'} disabled={loading||!comment.richEditing?.supported} onClick={event=>{event.stopPropagation();openRichEditor(comment,event.currentTarget);}}><ActionIcon name="edit"/></Button>
                         </>}
                         {snapshot.richText?.clipboard && !comment.capabilities?.isMedia && comment.type !== "linkComment" && comment.type !== "summaryComment" && <Button className="quick-action-btn rich-paste-format" aria-label={`粘贴格式到评论 #${comment.index}`} title={comment.richEditing?.supported?(comment.capabilities?.isHtml?'粘贴已复制的格式':'粘贴已复制的格式，并转为富文本'):comment.richEditing?.reason||'当前评论暂不支持此操作'} disabled={loading||!comment.richEditing?.supported} onClick={event=>{event.stopPropagation();openRichPaste(comment,event.currentTarget);}}><RichActionIcon name="paste"/></Button>}
@@ -3680,7 +2885,7 @@ function App() {
               {hasSelection ? (
                 <Button className="ghost selection-clear" title="清空选择" onClick={clearContentSelection}>
                   <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="m6 6 8 8M14 6l-8 8" strokeLinecap="round" /></svg>
-                  <span className="sr-only">清空</span>
+                  <span className="sr-only">清空选择</span>
                 </Button>
               ) : null}
             </div>
@@ -3717,7 +2922,7 @@ function App() {
               </Button>
               {selectedCanInlineMerge ? (
                 <Button key="quick-inline-merge" className="primary quick-batch-btn" disabled={loading} title="将连续文本与链接合并为行内链接" onClick={openInlineMergeDialog}>
-                  合成链接
+                  合并为行内链接
                 </Button>
               ) : selectedCanMergeAction ? (
                 <Button key="quick-merge" className="primary quick-batch-btn" disabled={loading} title="合并所选文本评论" onClick={openMergeDialog}>
@@ -3725,11 +2930,11 @@ function App() {
                 </Button>
               ) : selectedCanEditText ? (
                 <Button key="quick-edit" className="secondary quick-batch-btn" disabled={loading} title="编辑所选评论文本" onClick={openEditDialog}>
-                  编辑所选
+                  编辑文本
                 </Button>
               ) : selectedCanEditRich ? (
                 <Button key="quick-edit-rich" className="secondary quick-batch-btn" disabled={loading || !selectedRichEditSupported} title={selectedRichEditSupported ? "编辑所选富文本评论" : selectedRichEditReason} onClick={(event) => openRichEditor(selectedComments[0], event.currentTarget)}>
-                  编辑所选
+                  编辑富文本
                 </Button>
               ) : null}
               <Button
@@ -3738,7 +2943,7 @@ function App() {
                 title="将所选内容提取为子卡片"
                 onClick={openExtractDialog}
               >
-                提取子卡
+                提取为子卡片
               </Button>
               <button
                 type="button"
@@ -4189,7 +3394,7 @@ function BatchCommentEditor({ state, active = true, onClose, onStatus }) {
   const saveRecording = async () => {
     const trimmed = name.trim();
     if (batchOperationRef.current || busy) return report("请等待当前批量操作完成后再保存工作流", "error");
-    if (!trimmed || steps.length === 0) return report("请先录制至少一个动作并填写名称", "error");
+    if (!trimmed || steps.length === 0) return report("请至少录制一个动作，并填写工作流名称", "error");
 
     if (recordingSaveRef.current) return;
     recordingSaveRef.current = true;
@@ -4217,7 +3422,7 @@ function BatchCommentEditor({ state, active = true, onClose, onStatus }) {
             : step.kind === "action" && typeof step.actionId === "string" && step.actionId.trim()
               && step.options && typeof step.options === "object" && !Array.isArray(step.options)
         ))) {
-        const receiptError = new Error("保存结果未确认：收到的工作流回执不完整或不匹配，请先核对实际保存状态，再决定是否重试");
+        const receiptError = new Error("无法确认是否保存成功。请先查看工作流列表，再决定是否重试。");
         receiptError.saveUnconfirmed = true;
         throw receiptError;
       }
@@ -4238,8 +3443,8 @@ function BatchCommentEditor({ state, active = true, onClose, onStatus }) {
       setEditorMessageKind("error");
       setRecordingSaveFeedback({
         kind: "error",
-        message: error?.saveUnconfirmed
-          ? `${message}。录制名称和步骤仍保留。`
+        message: error?.saveUnconfirmed || error?.code === "WORKFLOW_SAVE_UNCONFIRMED"
+          ? `${message}录制名称和步骤仍保留。`
           : `保存失败：${message}。录制名称和步骤仍保留，请检查后手动重试。`,
       });
     } finally {
@@ -4271,7 +3476,8 @@ function BatchCommentEditor({ state, active = true, onClose, onStatus }) {
         }}
       >
         <header className="batch-editor-header">
-          <div><h2 id="batch-editor-title">多卡评论编辑器</h2><p>{(state.noteIds || []).length > 0 ? `${(state.noteIds || []).length} 张卡片 · 每张卡片分别处理` : (state.error ? "多卡选区未就绪" : "尚未选择卡片")}</p></div>
+          <div><h2 id="batch-editor-title">多卡评论编辑器</h2><p>{(state.noteIds || []).length > 0 ? `${(state.noteIds || []).length} 张卡片 · 每张卡片分别处理` : (state.error ? "还没读到选中的卡片" : "尚未选择卡片")}</p></div>
+          <small>录制时执行操作也会修改卡片。</small>
           <Button data-batch-recording-toggle className={recording ? "danger" : "secondary"} aria-pressed={recording ? "true" : "false"} disabled={busy || savingRecording} onClick={toggleRecording}>{recording ? "停止录制" : "开始录制"}</Button>
         </header>
         {batchRecordingDraftSignature(name, steps) !== savedRecordingSignature ? <p className="batch-editor-status" role="status">已有未保存的录制草稿。执行仅作用于当前选区，保存工作流不会修改卡片。</p> : null}
@@ -4311,10 +3517,12 @@ function BatchCommentEditor({ state, active = true, onClose, onStatus }) {
               </HtmlSelect>
             </label>
             {positionMode === "single" ? (
-              <label>
-                评论索引
+              <div><label>
+                评论位置（0 为首条，-1 为末条）
                 <input disabled={busy} inputMode="numeric" value={positionIndex} onChange={(event) => { setPositionIndex(event.target.value); invalidateBatchPreview(); }} placeholder="例如 0 或 -1" />
               </label>
+              {["0", "-1"].map(index => <Button key={index} className="ghost compact" disabled={busy} onClick={() => { setPositionIndex(index); invalidateBatchPreview(); }}>{index === "0" ? "首条" : "末条"}</Button>)}
+              </div>
             ) : null}
             {positionMode === "range" ? (
               <div className="workflow-position-range">
@@ -4332,8 +3540,8 @@ function BatchCommentEditor({ state, active = true, onClose, onStatus }) {
             </label>
             <label className="dialog-check"><input type="checkbox" disabled={busy} checked={mergeableOnly} onChange={(event) => { setMergeableOnly(event.target.checked); invalidateBatchPreview(); }} /><span>仅选择可合并的文本</span></label>
             <label className="dialog-check"><input type="checkbox" disabled={busy} checked={includeExcerpt} onChange={(event) => { setIncludeExcerpt(event.target.checked); invalidateBatchPreview(); }} /><span>同时选择主摘录</span></label>
-            {preview?.steps?.[0]?.perCard ? <div className="batch-preview-list">{preview.steps[0].perCard.map((item, index) => <span key={index}>卡片 {index + 1}：{item.positionOutOfRange ? "位置不存在，跳过" : `匹配 ${item.matched} 条`}</span>)}</div> : null}
-            <Button className="secondary wide" disabled={!hasCurrentSelection || busy || !!selectorError} onClick={previewSelection}>{batchOperationKind === "preview" ? "预览中…" : "预览匹配"}</Button>
+            {preview?.steps?.[0]?.perCard ? <div className="batch-preview-list">{preview.steps[0].perCard.map((item, index) => <span key={index}>卡片 {index + 1}：{item.positionOutOfRange ? "该位置没有评论，已跳过" : `匹配 ${item.matched} 条`}</span>)}</div> : null}
+            <Button className="secondary wide" disabled={!hasCurrentSelection || busy || !!selectorError} onClick={previewSelection}>{batchOperationKind === "preview" ? "预览中…" : "预览匹配数量"}</Button>
           </section>
           <section>
             <h3>处理方式</h3>
@@ -4349,7 +3557,7 @@ function BatchCommentEditor({ state, active = true, onClose, onStatus }) {
                 </HtmlSelect>
               </label>
             ) : null}
-            <Button className="primary wide" disabled={!hasCurrentSelection || busy || savingRecording || !!selectorError} onClick={execute}>{batchOperationKind === "execute" ? "执行中…" : "执行当前操作"}</Button>
+            <Button className="primary wide" disabled={!hasCurrentSelection || busy || savingRecording || !!selectorError} onClick={execute}>{batchOperationKind === "execute" ? "执行中…" : `${state.catalog?.find(item => item.id === action)?.title || "执行操作"}（修改 ${state.noteIds?.length || 0} 张卡片）`}</Button>
           </section>
         </div>
         {executionFailure ? (
@@ -4393,8 +3601,8 @@ function BatchCommentEditor({ state, active = true, onClose, onStatus }) {
         ) : null}
         {recording || steps.length > 0 || name.trim() || recordingSaveFeedback ? (
           <section className="batch-recording" aria-busy={savingRecording ? "true" : undefined}>
-            <h3>录制草稿{recording ? "（录制中）" : "（已停止）"}</h3>
-            <p className="batch-recording-hint">仅记录“执行当前操作”成功完成的动作；停止录制后仍可保存为工作流。</p>
+            <h3>已录制的步骤{recording ? "（录制中）" : "（已停止）"}</h3>
+            <p className="batch-recording-hint">只记录执行成功的动作。停止录制后仍可保存为工作流。</p>
             <p>{steps.length ? steps.map((step, index) => <span key={index}>{index + 1}. {step.kind === "select" ? selectorTitle(step) : actionTitle(step.actionId)}</span>) : "尚未录制操作"}</p>
             <div className="batch-recording-save">
               <input
@@ -4638,12 +3846,14 @@ function ActionButtonSettingsDialog({
         <header className="action-button-settings-header">
           <div className="action-button-settings-title-row">
             <h2 id="action-button-settings-title">评论管理设置</h2>
-            <span className={`action-button-settings-pill${busy ? " is-saving" : ""}`} aria-hidden="true">
-              <span className="action-button-settings-pill-dot" />
-              {busy ? "保存中…" : "即时生效"}
-            </span>
+            {feedback?.kind !== "error" && feedback?.kind !== "warning" && (
+              <span className={`action-button-settings-pill${busy ? " is-saving" : ""}`} aria-hidden="true">
+                <span className="action-button-settings-pill-dot" />
+                {busy ? "保存中…" : "自动保存"}
+              </span>
+            )}
           </div>
-          <p id="action-button-settings-description">修改后在下次打开笔记本时继续保持。</p>
+          <p id="action-button-settings-description">{feedback?.kind === "error" || feedback?.kind === "warning" ? "请核对下方的保存结果。" : "设置会自动保存，关闭窗口后仍保留。"}</p>
           {feedback ? (
             <p
               id="action-button-settings-status"
@@ -4658,48 +3868,22 @@ function ActionButtonSettingsDialog({
         <div className="action-button-settings-body">
           <div className="settings-section">
             <div className="settings-section-header">
-              <h3>卡片浮动入口</h3>
-              <span>单选或多选卡片旁显示的快捷操作入口</span>
+              <h3>选中一张卡片时</h3>
+              <span>卡片旁的浮动按钮</span>
             </div>
-
-            <label className={savingKey === "showBatchButton" ? "dialog-check saving" : "dialog-check"}>
-              <input
-                ref={firstCheckboxRef}
-                type="checkbox"
-                checked={settings?.showBatchButton === true}
-                disabled={busy}
-                onChange={(event) => saveSetting("showBatchButton", event.target.checked, "多选卡片时显示操作入口")}
-              />
-              <span>
-                <strong>多选卡片时显示操作入口</strong>
-                <small>默认开启。主按钮打开多卡评论编辑器，下拉按钮打开所选卡片操作菜单；长按主按钮仍可打开编辑器。关闭后同时隐藏相关入口。</small>
-              </span>
-            </label>
 
             <div className={`single-card-settings-group${singleCardEnabled ? "" : " is-master-off"}`}>
               <label className={savingKey === "enableDynamicSingleCardButton" ? "dialog-check settings-master-check saving" : "dialog-check settings-master-check"}>
                 <input
+                  ref={firstCheckboxRef}
                   type="checkbox"
                   checked={singleCardEnabled}
                   disabled={busy}
                   onChange={(event) => saveSetting("enableDynamicSingleCardButton", event.target.checked, "单卡浮动按钮")}
                 />
                 <span>
-                  <strong>单卡时显示浮动按钮</strong>
+                  <strong>选中一张卡片时显示浮动按钮</strong>
                   <small>总开关。关闭后隐藏全部浮动按钮，保留各按钮的开关、顺序和动作设置。</small>
-                </span>
-              </label>
-
-              <label className={savingKey === "autoHideNativeDuplicates" ? "dialog-check saving" : "dialog-check"}>
-                <input
-                  type="checkbox"
-                  checked={settings?.autoHideNativeDuplicates !== false}
-                  disabled={busy}
-                  onChange={(event) => saveSetting("autoHideNativeDuplicates", event.target.checked, "自动隐藏重复动态入口")}
-                />
-                <span>
-                  <strong>自动隐藏重复动态入口</strong>
-                  <small>当前原生卡片菜单提供相应功能时，隐藏重复的默认浮动入口；自定义动作及原有显示设置继续保留。</small>
                 </span>
               </label>
 
@@ -4710,13 +3894,13 @@ function ActionButtonSettingsDialog({
                 {!singleCardEnabled ? (
                   <div className="dynamic-button-master-off-banner" aria-hidden="true">
                     <span className="dynamic-button-master-off-badge">已暂停显示</span>
-                    <span>单卡总开关已关闭；你仍可在下方预先调整各按钮的开关、顺位与动作。</span>
+                    <span>单卡总开关已关闭。仍可在下方设置各按钮的开关、顺序和动作。</span>
                   </div>
                 ) : null}
 
-                <div className="dynamic-button-preview" aria-hidden="true">
+                <div className="dynamic-button-preview">
                   <div className="dynamic-button-preview-head">
-                    <span className="dynamic-button-preview-label">左 → 右浮动条预览（点击可定位对应设置）</span>
+                    <span className="dynamic-button-preview-label">点按预览中的按钮，查看对应设置</span>
                     <span className={`dynamic-button-preview-summary${!singleCardEnabled || visibleButtonIds.length === 0 ? " is-muted" : ""}`}>
                       {!singleCardEnabled
                         ? "总开关已关"
@@ -4736,9 +3920,9 @@ function ActionButtonSettingsDialog({
                         const activeRank = visibleButtonIds.indexOf(id) + 1;
                         const isHighlighted = highlightedButtonId === id;
                         return (
-                          <span
+                          <button type="button"
                             key={id}
-                            role="presentation"
+                            aria-label={`查看${option.shortLabel}按钮设置`}
                             className={`dynamic-button-preview-pill${enabled && singleCardEnabled ? " is-active" : " is-muted"}${isHighlighted ? " is-highlighted" : ""}`}
                             onClick={() => focusButtonCard(id)}
                             onMouseEnter={() => setHighlightedButtonId(id)}
@@ -4748,7 +3932,7 @@ function ActionButtonSettingsDialog({
                             <span className="dynamic-button-preview-icon">{option.icon}</span>
                             {id === "management" ? <span aria-hidden="true">⌄</span> : null}
                             <span>{option.shortLabel}</span>
-                          </span>
+                          </button>
                         );
                       })}
                     </div>
@@ -4779,7 +3963,7 @@ function ActionButtonSettingsDialog({
                               return `${gestureName}：${actionShortLabels[mode] || mode}`;
                             })
                             .join(" · ")
-                        : "固定动作：打开评论上下移动面板";
+                        : "固定打开评论整理面板";
                     return (
                       <div
                         className={`dynamic-button-setting${isEnabled ? "" : " is-unchecked"}${isCardSaving ? " saving" : ""}${isHighlighted ? " is-highlighted" : ""}${isJustMoved ? " is-just-moved" : ""}`}
@@ -4858,14 +4042,14 @@ function ActionButtonSettingsDialog({
                                 >
                                   <option value="manager">打开评论管理器</option>
                                   <option value="quickInput">添加评论</option>
-                                  <option value="menu">打开处理菜单</option>
+                                  <option value="menu">打开整卡操作菜单</option>
                                   <option value="none">不执行操作</option>
                                 </HtmlSelect>
                               </label>
                             ))}
                             {isEnabled && allActionsNoop ? (
                               <p className="dynamic-action-noop-hint">
-                                当前单击与长按均设为“不执行操作”，点击该浮动按钮将不会触发任何动作。
+                                单击或长按主按钮都不会执行操作。
                               </p>
                             ) : null}
                           </div>
@@ -4875,12 +4059,41 @@ function ActionButtonSettingsDialog({
                   })}
                 </div>
               </fieldset>
+              <label className={savingKey === "autoHideNativeDuplicates" ? "dialog-check saving" : "dialog-check"}>
+                <input
+                  type="checkbox"
+                  checked={settings?.autoHideNativeDuplicates !== false}
+                  disabled={busy}
+                  onChange={(event) => saveSetting("autoHideNativeDuplicates", event.target.checked, "自动隐藏与卡片菜单重复的默认浮动按钮")}
+                />
+                <span>
+                  <strong>自动隐藏与卡片菜单重复的默认浮动按钮</strong>
+                  <small>当前原生卡片菜单提供相应功能时，隐藏重复的默认浮动入口；自定义动作及原有显示设置继续保留。</small>
+                </span>
+              </label>
+
             </div>
+          </div>
+          <div className="settings-section">
+            <div className="settings-section-header"><h3>选中多张卡片时</h3></div>
+            <label className={savingKey === "showBatchButton" ? "dialog-check saving" : "dialog-check"}>
+              <input
+                type="checkbox"
+                checked={settings?.showBatchButton === true}
+                disabled={busy}
+                onChange={(event) => saveSetting("showBatchButton", event.target.checked, "选中多张卡片时显示评论按钮")}
+              />
+              <span>
+                <strong>选中多张卡片时显示评论按钮</strong>
+                <small>默认开启。主按钮打开多卡评论编辑器，下拉按钮打开所选卡片操作菜单；长按主按钮仍可打开编辑器。关闭后同时隐藏相关入口。</small>
+              </span>
+            </label>
+
           </div>
 
           <div className="settings-section">
             <div className="settings-section-header">
-              <h3>摘录与操作提示</h3>
+              <h3>摘录显示与移动</h3>
               <span>面板内图片摘录的显示方式与移动前确认提示</span>
             </div>
 
@@ -4889,11 +4102,11 @@ function ActionButtonSettingsDialog({
                 type="checkbox"
                 checked={settings?.showImageExcerptText === true}
                 disabled={busy}
-                onChange={(event) => saveSetting("showImageExcerptText", event.target.checked, "显示图片摘录文本")}
+                onChange={(event) => saveSetting("showImageExcerptText", event.target.checked, "显示图片摘录的原文")}
               />
               <span>
-                <strong>显示图片摘录文本</strong>
-                <small>默认关闭。开启后，在图片摘录下方显示其文本内容；关闭只隐藏显示，原文仍会保留。</small>
+                <strong>显示图片摘录的原文</strong>
+                <small>默认关闭。开启后，图片摘录下方会显示原文。关闭后仅隐藏原文，不会删除。</small>
               </span>
             </label>
 
@@ -4902,20 +4115,21 @@ function ActionButtonSettingsDialog({
                 type="checkbox"
                 checked={settings?.showExcerptMoveNotice !== false}
                 disabled={busy}
-                onChange={(event) => saveSetting("showExcerptMoveNotice", event.target.checked, "移动摘录时显示转换提示")}
+                onChange={(event) => saveSetting("showExcerptMoveNotice", event.target.checked, "移动摘录前确认转换")}
               />
               <span>
-                <strong>移动摘录时显示转换提示</strong>
+                <strong>移动摘录前确认转换</strong>
                 <small>默认开启。移动原生摘录前弹窗提示将先转为非摘录版；关闭后直接转换并移动（失败时仍会提示）。</small>
               </span>
             </label>
+            <p>要更改默认合并位置，请在合并评论时勾选或取消“合并到摘录”。</p>
           </div>
           <AddonUpdate />
         </div>
 
         <div className="dialog-actions action-button-settings-footer">
           <span className="action-button-settings-footer-hint">按 Esc 或点击遮罩也可关闭</span>
-          <Button className="primary" onClick={requestClose}>完成</Button>
+          <Button className="primary" onClick={requestClose}>关闭</Button>
         </div>
       </section>
     </div>
@@ -4928,39 +4142,6 @@ const WORKFLOW_POSITION_MODES = [
   { value: "range", label: "位置范围" },
 ];
 
-function workflowIntegerError(value, label) {
-  if (typeof value === "number") return Number.isSafeInteger(value) ? "" : `${label}必须是整数`;
-  if (typeof value !== "string" || !/^-?\d+$/.test(value.trim())) return `${label}必须是整数`;
-  return Number.isSafeInteger(Number(value.trim())) ? "" : `${label}超出可用范围`;
-}
-
-function selectorPositionError(position) {
-  if (!position) return "";
-  if (position.mode === "single") return workflowIntegerError(position.index, "评论索引");
-  if (position.mode === "range") {
-    return workflowIntegerError(position.start, "范围起点") || workflowIntegerError(position.end, "范围终点");
-  }
-  return "评论位置模式无效";
-}
-
-function selectorPositionLabel(position) {
-  if (!position || position.mode === "all") return "全部位置";
-  if (position.mode === "single") return `位置 #${position.index}`;
-  return `位置 #${position.start} ～ ${position.end}`;
-}
-
-function selectorWithPosition(value, mode, fields) {
-  const next = { ...(value || {}) };
-  if (mode === "all") {
-    delete next.position;
-  } else if (mode === "single") {
-    next.position = { mode, index: fields?.index ?? "0" };
-  } else {
-    next.position = { mode: "range", start: fields?.start ?? "0", end: fields?.end ?? "-1" };
-  }
-  return next;
-}
-
 function SelectorEditor({ selector, onChange, disabled = false }) {
   const value = selector && typeof selector === "object" ? selector : {};
   const capabilities = Array.isArray(value.capabilities) ? value.capabilities : [];
@@ -4972,15 +4153,17 @@ function SelectorEditor({ selector, onChange, disabled = false }) {
       <CommentTypeSelector types={value.types} disabled={disabled} onChange={(types) => onChange({ ...value, types })} />
       <details className="workflow-selector-advanced" open={!!position || capabilities.length > 0 || value.includeExcerpt === true || value.order === "reverse" ? true : undefined}>
         <summary>更多筛选条件</summary>
-        <label><span>处理顺序</span><HtmlSelect value={value.order === "reverse" ? "reverse" : "forward"} disabled={disabled} onChange={(event) => onChange({ ...value, order: event.target.value })}>
-        <option value="forward">正序</option><option value="reverse">倒序</option>
-      </HtmlSelect></label>
       <label><span>位置</span><HtmlSelect value={positionMode} disabled={disabled} onChange={(event) => onChange(selectorWithPosition(value, event.target.value, position))}>
         {WORKFLOW_POSITION_MODES.map((item) => <option value={item.value} key={item.value}>{item.label}</option>)}
       </HtmlSelect></label>
-      {positionMode === "single" ? <label><span>评论索引</span><input disabled={disabled} inputMode="numeric" value={position?.index ?? "0"} placeholder="例如 0 或 -1" onChange={(event) => onChange(selectorWithPosition(value, "single", { index: event.target.value }))} /></label> : null}
+      {positionMode === "single" ? <div><label><span>评论位置（0 为首条，-1 为末条）</span><input disabled={disabled} inputMode="numeric" value={position?.index ?? "0"} placeholder="例如 0 或 -1" onChange={(event) => onChange(selectorWithPosition(value, "single", { index: event.target.value }))} /></label>
+        {["0", "-1"].map(index => <Button key={index} className="ghost compact" disabled={disabled} onClick={() => onChange(selectorWithPosition(value, "single", { index }))}>{index === "0" ? "首条" : "末条"}</Button>)}
+      </div> : null}
       {positionMode === "range" ? <div className="workflow-position-range"><label><span>范围起点</span><input disabled={disabled} inputMode="numeric" value={position?.start ?? "0"} onChange={(event) => onChange(selectorWithPosition(value, "range", { start: event.target.value, end: position?.end ?? "-1" }))} /></label><label><span>范围终点</span><input disabled={disabled} inputMode="numeric" value={position?.end ?? "-1"} onChange={(event) => onChange(selectorWithPosition(value, "range", { start: position?.start ?? "0", end: event.target.value }))} /></label></div> : null}
       <small className={positionError ? "workflow-input-error" : "workflow-options-hint"}>{positionError || "评论位置从 0 开始：0 表示第一条，-1 表示最后一条。范围包含起点和终点。"}</small>
+        <label><span>处理顺序</span><HtmlSelect value={value.order === "reverse" ? "reverse" : "forward"} disabled={disabled} onChange={(event) => onChange({ ...value, order: event.target.value })}>
+        <option value="forward">正序</option><option value="reverse">倒序</option>
+      </HtmlSelect></label>
       <label className="workflow-inline-check"><input type="checkbox" disabled={disabled} checked={capabilities.includes("canMergeText")} onChange={(event) => onChange({ ...value, capabilities: event.target.checked ? Array.from(new Set([...capabilities, "canMergeText"])) : capabilities.filter((item) => item !== "canMergeText") })} /><span>仅处理可以合并为文本的评论</span></label>
       <label className="workflow-inline-check"><input type="checkbox" disabled={disabled} checked={value.includeExcerpt === true} onChange={(event) => onChange({ ...value, includeExcerpt: event.target.checked })} /><span>合并评论时同时处理卡片的原始摘录</span></label>
       </details>
@@ -4988,9 +4171,27 @@ function SelectorEditor({ selector, onChange, disabled = false }) {
   );
 }
 
+function parameterSummary(schema, options) {
+  return schema.map(field => {
+    const value = options && Object.prototype.hasOwnProperty.call(options, field.key) ? options[field.key] : field.default;
+    if (value === undefined) return field.label + "未设置";
+    if (field.type === "enum") return field.choices.find(choice => choice.value === value)?.label ?? field.label + "需重选";
+    if (field.type === "boolean") return field.label + (value ? "：开" : "：关");
+    if (field.escapedNewlines && value === "\n\n") return "空一行";
+    return field.label + "：" + JSON.stringify(value);
+  }).join(" · ");
+}
+
 function ActionOptionsEditor({ actionId, descriptor, options, onChange, disabled = false }) {
-  if (Array.isArray(descriptor?.parameterSchema)) {
-    return <WorkflowParameters schema={descriptor.parameterSchema} options={options} onChange={onChange} disabled={disabled} />;
+  const schema = descriptor?.parameterSchema;
+  const [open, setOpen] = useState(() => schema?.some(field =>
+    field.required && field.default === undefined && options?.[field.key] === undefined
+  ) ?? false);
+  if (Array.isArray(schema)) {
+    return <details className="workflow-step-options" open={open} onToggle={event => setOpen(event.currentTarget.open)}>
+      <summary>操作设置 · {parameterSummary(schema, options)}</summary>
+      <WorkflowParameters schema={schema} options={options} onChange={onChange} disabled={disabled} />
+    </details>;
   }
   if (["foldSelectedComments", "unfoldSelectedComments", "convertSelectedHtmlToMarkdown", "deleteSelectedComments", "reverseSelectedComments", "convertSelectedCardsToNoExcerpt", "keepFirstContent", "convertHtmlCommentsToMarkdown", "convertNotesToNoExcerpt", "removeAllLinkComments", "clearAllComments", "clearAllTitles"].includes(actionId)) {
     return <small className="workflow-options-hint">此动作没有需要配置的参数。</small>;
@@ -5087,7 +4288,10 @@ function WorkflowManagerDialog({ initialCatalog, initialWorkflows, initialTempla
     }
     if (transition.kind === "select") {
       loadWorkflowDraft(transition.workflow);
-      restoreFocusAfterDialogClose(transition.returnFocusTarget, workflowManagerRef.current);
+      const target = window.matchMedia?.("(max-width: 760px)").matches
+        ? workflowManagerRef.current?.querySelector(".workflow-overview h3")
+        : transition.returnFocusTarget;
+      restoreFocusAfterDialogClose(target, workflowManagerRef.current);
     }
   };
 
@@ -5272,8 +4476,8 @@ function WorkflowManagerDialog({ initialCatalog, initialWorkflows, initialTempla
       return;
     }
     if (!stepsToSave.some((step) => step && step.kind !== "select" && step.actionId)) {
-      onStatus?.("请至少选择一个执行动作；评论筛选条件不能单独运行");
-      setWorkflowFeedback({ kind: "error", message: "请至少选择一个执行动作；评论筛选条件不能单独运行" });
+      onStatus?.("请至少选择一个动作。评论筛选条件不能单独运行");
+      setWorkflowFeedback({ kind: "error", message: "请至少选择一个动作。评论筛选条件不能单独运行" });
       return;
     }
     const invalidSelector = stepsToSave.map(invalidSelectorMessage).find(Boolean);
@@ -5295,7 +4499,7 @@ function WorkflowManagerDialog({ initialCatalog, initialWorkflows, initialTempla
       return "";
     }).find(Boolean);
     if (incompatibleAction) {
-      const message = `适用场景不匹配：${incompatibleAction}。请展开“名称与执行步骤”调整可执行场景。`;
+      const message = `适用场景不匹配：${incompatibleAction}。请展开“名称与执行步骤”，调整“适用的卡片范围”。`;
       onStatus?.(message);
       setWorkflowFeedback({ kind: "error", message });
       return;
@@ -5342,7 +4546,7 @@ function WorkflowManagerDialog({ initialCatalog, initialWorkflows, initialTempla
             : step.kind === "action" && step.actionId === normalizedSteps[index].actionId
               && step.options && typeof step.options === "object" && !Array.isArray(step.options)
         ))) {
-        const receiptError = new Error("保存结果未确认：收到的工作流回执不完整或不匹配，请先核对实际保存状态，再决定是否重试");
+        const receiptError = new Error("无法确认是否保存成功。请先查看工作流列表，再决定是否重试。");
         receiptError.saveUnconfirmed = true;
         throw receiptError;
       }
@@ -5368,7 +4572,7 @@ function WorkflowManagerDialog({ initialCatalog, initialWorkflows, initialTempla
       if (workflowMountedRef.current) setWorkflowFeedback({
         kind: "error",
         message: error?.saveUnconfirmed || error?.code === "WORKFLOW_SAVE_UNCONFIRMED"
-          ? `${message}。当前草稿已保留。`
+          ? (error?.saveUnconfirmed ? `${message}当前草稿已保留。` : message)
           : `保存失败：${message}。草稿仍保留，请检查后手动重试。`,
       });
     } finally {
@@ -5411,7 +4615,7 @@ function WorkflowManagerDialog({ initialCatalog, initialWorkflows, initialTempla
                 && step.options && typeof step.options === "object" && !Array.isArray(step.options)
           )))
         || new Set(result.workflows.map((workflow) => workflow.id)).size !== result.workflows.length) {
-        throw new Error("删除回执不完整或与返回列表不一致");
+        throw new Error("无法从工作流列表确认是否已删除");
       }
       const next = result.workflows;
       const nextDraft = cloneWorkflowDraft(next[0] || null);
@@ -5521,7 +4725,7 @@ function WorkflowManagerDialog({ initialCatalog, initialWorkflows, initialTempla
   const invalidSelectorMessage = (step) => {
     if (!step || step.kind !== "select") return "";
     if (step.selectorError) return String(step.selectorError);
-    if (!step.selector || typeof step.selector !== "object" || Array.isArray(step.selector)) return "选择器必须是对象";
+    if (!step.selector || typeof step.selector !== "object" || Array.isArray(step.selector)) return "评论筛选条件无效，请重新设置。";
     return selectorPositionError(step.selector.position);
   };
   const hasInvalidSelector = (draft.steps || []).some((step) => !!invalidSelectorMessage(step));
@@ -5575,12 +4779,12 @@ function WorkflowManagerDialog({ initialCatalog, initialWorkflows, initialTempla
           <p>单选卡片时，长按卡片旁的浮动按钮（或按设置触发菜单）；多选卡片时，点击浮动“评论”按钮。</p>
           <p>入口未显示时，可以在评论管理器的设置中开启对应按钮。</p>
           <p>“直接显示”可以减少一次菜单操作；“放入工作流子菜单”可以缩短菜单。隐藏不会删除工作流。</p>
-          <p>菜单位置需要点击“保存”才会生效；左侧的顺序调整会立即保存。选择“新建工作流”可以组合多个执行动作。</p>
+          <p>菜单位置需要点击“保存”才会生效；调整已保存工作流的顺序会立即保存。选择“新建工作流”可以组合多个执行动作。</p>
         </details>
         <div className="workflow-manager-body">
           <aside className="workflow-list" aria-label="已保存工作流">
             <Button data-workflow-create className="secondary wide workflow-create-btn" disabled={busy} onClick={createWorkflow}>＋ 新建工作流</Button>
-            <label className="workflow-name-field"><span>正在排列的菜单</span>
+            <label className="workflow-name-field"><span>调整哪个菜单的顺序</span>
               <HtmlSelect aria-label="菜单排序范围" value={menuMode} disabled={busy} onChange={(event) => setMenuMode(event.target.value)}>
                 <option value="single">单选卡片</option><option value="batch">多选卡片</option>
               </HtmlSelect>
@@ -5588,7 +4792,7 @@ function WorkflowManagerDialog({ initialCatalog, initialWorkflows, initialTempla
             <div className="workflow-menu-tools">
               <Button className="secondary compact" disabled={busy || hasUnsavedChanges || selectedIndex <= 0} onClick={() => reorderWorkflow(-1)} title="上移工作流" aria-label="上移工作流">↑</Button>
               <Button className="secondary compact" disabled={busy || hasUnsavedChanges || selectedIndex < 0 || selectedIndex >= orderedWorkflows.length - 1} onClick={() => reorderWorkflow(1)} title="下移工作流" aria-label="下移工作流">↓</Button>
-              <small>{hasUnsavedChanges ? "请先保存当前修改，再调整菜单顺序。" : "顺序调整会立即保存，只影响当前菜单。"}</small>
+              <small>{hasUnsavedChanges ? "请先保存当前修改，再调整菜单顺序。" : "移动后自动保存，只影响当前菜单。"}</small>
             </div>
             {workflows.length === 0 ? <p className="workflow-empty">暂无工作流。可以新建工作流，也可以展开“复制、恢复默认配置或删除”重新添加默认工作流。</p> : null}
             {orderedWorkflows.map((workflow) => (
@@ -5608,24 +4812,10 @@ function WorkflowManagerDialog({ initialCatalog, initialWorkflows, initialTempla
           </aside>
           <div className="workflow-editor">
             <div className="workflow-overview">
-              <h3>{draft.name || "新工作流"}</h3>
+              <h3 tabIndex={-1}>{draft.name || "新工作流"}</h3>
               <p>{executableSteps.length ? `执行内容：${executableSteps.map((step) => actionTitle(step.actionId)).join(" → ")}` : "先选择一个执行动作，再保存工作流。"}</p>
               <small className="workflow-options-hint">保存设置不会执行评论操作；工作流需要从卡片菜单中运行。</small>
             </div>
-            <div className="workflow-menu-settings">
-              {["single", "batch"].filter((mode) => draft.scope === "both" || draft.scope === mode).map((mode) => <label className="workflow-name-field" key={mode}>
-                <span>{mode === "single" ? "单选卡片时" : "多选卡片时"}</span>
-                <HtmlSelect aria-label={mode === "single" ? "单选菜单展示位置" : "多选菜单展示位置"}
-                  value={draft.menu?.[mode]?.position || "submenu"} disabled={busy}
-                  onChange={(event) => changeMenuPosition(mode, event.target.value)}>
-                  <option value="root">直接显示在菜单中</option><option value="submenu">放入工作流子菜单</option>
-                  {draft.menu?.[mode]?.position === "links" || executableSteps.some((step) => step.actionId === "clearInvalidLinks") ? <option value="links">放入失效链接子菜单</option> : null}
-                  <option value="hidden">不在菜单中显示</option>
-                </HtmlSelect>
-              </label>)}
-            </div>
-            <small className="workflow-options-hint">菜单位置需要保存后才会生效。{draft.menu?.single?.position === "hidden" || draft.menu?.batch?.position === "hidden" ? "隐藏的工作流仍保留在左侧列表中，可以重新设置为显示。" : "“直接显示”无需再打开工作流子菜单。"}</small>
-            {draft.scope !== "both" ? <small className="workflow-options-hint">此工作流仅用于{draft.scope === "single" ? "单选" : "多选"}卡片；可执行场景可以在“名称与执行步骤”中修改。</small> : null}
             <Button className="secondary workflow-edit-toggle" data-workflow-edit-toggle aria-expanded={editing} aria-controls="workflow-edit-fields" disabled={busy} onClick={() => setEditing((current) => !current)}>{editing ? "收起名称与执行步骤" : "编辑名称与执行步骤"}</Button>
             {editing ? <div id="workflow-edit-fields" className="workflow-edit-fields">
             <label className="workflow-name-field">
@@ -5637,11 +4827,11 @@ function WorkflowManagerDialog({ initialCatalog, initialWorkflows, initialTempla
               }} />
             </label>
             <label className="workflow-name-field">
-              <span>可执行场景</span>
+              <span>适用的卡片范围</span>
               <HtmlSelect value={draft.scope === "single" || draft.scope === "both" ? draft.scope : "batch"} disabled={busy} onChange={(event) => setDraft((current) => ({ ...current, scope: event.target.value }))}>
                 <option value="both">单选和多选卡片时</option>
-                <option value="single">仅单选卡片时</option>
-                <option value="batch">仅多选卡片时</option>
+                <option value="single">仅选中一张卡片时</option>
+                <option value="batch">仅选中多张卡片时</option>
               </HtmlSelect>
               <small className="workflow-options-hint">此设置决定工作流可以处理单张卡片、所选的多张卡片，或两种场景。</small>
             </label>
@@ -5655,17 +4845,16 @@ function WorkflowManagerDialog({ initialCatalog, initialWorkflows, initialTempla
                   <span className="workflow-step-index">{index + 1}</span>
                   <div className="workflow-step-main">
                     <span className="workflow-step-title">{step.kind === "select" ? `筛选评论 · ${selectorPositionLabel(step.selector?.position)}` : actionTitle(step.actionId)}</span>
-                    {step.kind !== "select" && draft.steps.slice(0, index).some((previous) => previous.kind === "select") && actionDescriptor(step.actionId)?.input !== "selection" ? <small className="workflow-warning">前面的评论筛选不会限制此操作；此操作会处理整张卡片。</small> : null}
+                    {step.kind !== "select" && draft.steps.slice(0, index).some((previous) => previous.kind === "select") && actionDescriptor(step.actionId)?.input !== "selection" ? <small className="workflow-warning">这一步会处理整张卡片，不受前面筛选条件的限制。</small> : null}
                     {step.kind === "select" ? (
                       <SelectorEditor selector={step.selector || {}} disabled={busy} onChange={(selector) => updateStep(index, { selector, selectorError: undefined })} />
                     ) : (
-                      actionDescriptor(step.actionId)?.parameterSchema?.length ? <details className="workflow-step-options">
-                        <summary>设置操作参数{Object.keys(step.options || {}).length ? "（已有配置）" : ""}</summary>
+                      actionDescriptor(step.actionId)?.parameterSchema?.length ?
                         <ActionOptionsEditor actionId={step.actionId} descriptor={actionDescriptor(step.actionId)} options={step.options || {}} disabled={busy} onChange={(options) => updateStep(index, { options })} />
-                      </details> : null
+                        : null
                     )}
                   </div>
-                  {step.kind === "select" || catalog.some((item) => item.id === step.actionId) ? null : <small className="workflow-missing">缺失动作</small>}
+                  {step.kind === "select" || catalog.some((item) => item.id === step.actionId) ? null : <small className="workflow-missing">动作不可用，请检查扩展或更换动作</small>}
                   <div className="workflow-step-actions">
                     <Button className="ghost compact" disabled={busy || index === 0} onClick={() => moveStep(index, -1)} title="上移" aria-label={`上移第 ${index + 1} 步`}>↑</Button>
                     <Button className="ghost compact" disabled={busy || index === (draft.steps || []).length - 1} onClick={() => moveStep(index, 1)} title="下移" aria-label={`下移第 ${index + 1} 步`}>↓</Button>
@@ -5678,7 +4867,7 @@ function WorkflowManagerDialog({ initialCatalog, initialWorkflows, initialTempla
             <div className="workflow-add-step">
               {catalog.some((item) => item.input === "selection") || draft.steps?.some((step) => step.kind === "select") ? <details className="workflow-filter-builder">
                 <summary>只处理部分评论</summary>
-                <p>添加评论筛选后，支持筛选的后续动作会只处理匹配的评论。整张卡片操作不受筛选限制。</p>
+                <p>添加筛选条件后，后续支持筛选的动作仅处理符合条件的评论。整卡操作不受影响。</p>
               <Button data-workflow-add-selector className="secondary" disabled={busy} onClick={() => {
                 pendingStepFocusRef.current = (draft.steps || []).length;
                 setDraft((current) => ({ ...current, steps: [...(current.steps || []), { kind: "select", selector: { subject: "comments", types: [], includeExcerpt: false, order: "forward" } }] }));
@@ -5693,27 +4882,45 @@ function WorkflowManagerDialog({ initialCatalog, initialWorkflows, initialTempla
                 <option value="">选择执行动作…</option>
                 {catalog.filter((item) => item.compatible !== false).map((action) => (
                   <option value={action.id} key={action.id}>
-                    {action.title}
+                    {action.title} · {action.input === "selection" ? "按筛选处理评论" : "处理整张卡片"}
                   </option>
                 ))}
               </HtmlSelect>
               <Button className="secondary" disabled={busy || !newActionId} onClick={addStep}>添加步骤</Button>
             </div>
-            {newActionId ? <p className="workflow-pending-action" role="status">已选择“{actionTitle(newActionId)}”。点击“添加步骤”可继续设置，也可以直接保存。</p> : null}
             </div> : null}
+            {newActionId ? <div className="workflow-pending-action" role="status">
+              直接保存会把“{actionTitle(newActionId)}”加到末尾。{actionDescriptor(newActionId)?.parameterSchema?.length ? "要填写或修改参数，请先点“添加步骤”。" : "要调整顺序，请先点“添加步骤”。"}
+              {draft.steps.some(step => step.kind === "select") && actionDescriptor(newActionId)?.input !== "selection" ?
+                <p className="workflow-warning">这一步会处理整张卡片，不受前面筛选条件的限制。</p> : null}
+            </div> : null}
+            <div className="workflow-menu-settings">
+              {["single", "batch"].filter((mode) => draft.scope === "both" || draft.scope === mode).map((mode) => <label className="workflow-name-field" key={mode}>
+                <span>{mode === "single" ? "单选卡片时" : "多选卡片时"}</span>
+                <HtmlSelect aria-label={mode === "single" ? "单选菜单展示位置" : "多选菜单展示位置"}
+                  value={draft.menu?.[mode]?.position || "submenu"} disabled={busy}
+                  onChange={(event) => changeMenuPosition(mode, event.target.value)}>
+                  <option value="root">直接显示在菜单中</option><option value="submenu">放入工作流子菜单</option>
+                  {draft.menu?.[mode]?.position === "links" || executableSteps.some((step) => step.actionId === "clearInvalidLinks") ? <option value="links">放入失效链接子菜单</option> : null}
+                  <option value="hidden">不在菜单中显示</option>
+                </HtmlSelect>
+              </label>)}
+            </div>
+            <small className="workflow-options-hint">菜单位置需要保存后才会生效。{draft.menu?.single?.position === "hidden" || draft.menu?.batch?.position === "hidden" ? "隐藏的工作流仍保留在已保存工作流列表中，可以重新设置为显示。" : "“直接显示”无需再打开工作流子菜单。"}</small>
+            {draft.scope !== "both" ? <small className="workflow-options-hint">此工作流仅用于{draft.scope === "single" ? "单选" : "多选"}卡片。可在“名称与执行步骤”中修改“适用的卡片范围”。</small> : null}
             <details key={selectedId || "new"} className="workflow-secondary-actions">
               <summary>复制、恢复默认配置或删除</summary>
               {draft.id ? <p className="workflow-options-hint">累计使用 {draft.usageCount || 0} 次。</p> : null}
               {draft.id ? <Button className="secondary" disabled={busy || !draft.steps?.length} onClick={copyWorkflow} title="复制已保存的名称和步骤，原工作流保持不变" aria-label="复制工作流">复制为新工作流</Button> : null}
               {templates.length ? <div className="workflow-template-tools">
                 <label className="workflow-name-field"><span>恢复指定的默认工作流</span>
-                  <HtmlSelect aria-label="出厂工作流模板" value={templateId} disabled={busy} onChange={(event) => setTemplateId(event.target.value)}>
+                  <HtmlSelect aria-label="默认工作流模板" value={templateId} disabled={busy} onChange={(event) => setTemplateId(event.target.value)}>
                     <option value="">选择默认工作流</option>
                     {templates.map((template) => <option key={template.id} value={template.id}>{template.name}</option>)}
                   </HtmlSelect>
                 </label>
                 {selectedTemplate ? <p className="workflow-options-hint">{existingTemplateWorkflow ? `将恢复“${existingTemplateWorkflow.name}”的名称、执行步骤和菜单位置。` : `将重新添加“${selectedTemplate.name}”。`}保存后才会生效，其他工作流不受影响。</p> : null}
-                <Button className="secondary" disabled={busy || !templateId} onClick={restoreTemplate} title="载入默认配置，确认内容后再保存" aria-label="载入出厂模板">载入默认配置</Button>
+                <Button className="secondary" disabled={busy || !templateId} onClick={restoreTemplate} title="载入默认配置，确认内容后再保存" aria-label="载入默认配置">载入默认配置</Button>
               </div> : null}
               {draft.id ? <Button data-workflow-delete className="danger" disabled={busy} onClick={remove}>删除</Button> : null}
             </details>
@@ -5913,7 +5120,7 @@ function InvalidLinkCleanupDialog({ state, loading, onChoose, onConfirm, returnF
               role="status"
               aria-live="polite"
             >
-              正在扫描“{modeLabel}”…关闭弹窗不会取消已发出的只读扫描，但迟到结果不会再写入界面。
+              正在扫描“{modeLabel}”…关闭窗口后，只读扫描会继续，扫描结果不会再显示。
             </p>
             <div className="dialog-actions">
               <Button data-invalid-link-focus="previewing" className="secondary" onClick={requestClose}>关闭</Button>
@@ -5946,7 +5153,7 @@ function InvalidLinkCleanupDialog({ state, loading, onChoose, onConfirm, returnF
                 aria-label="未能确认的链接"
               >
                 <strong>有 {summary.failed} 条链接无法确认</strong>
-                <span>这些链接不会被清理。请检查数据库状态或稍后重新扫描。</span>
+                <span>这些链接会保留，请稍后重新扫描。</span>
                 {previewErrors.length > 0 ? (
                   <ul className="invalid-link-cleanup-errors">
                     {previewErrors.map((item, index) => (
@@ -5987,7 +5194,7 @@ function MarkdownLinkList({ comment, links, loading, pressingKey, onLocateStart,
               <Button
                 className={pressingKey === pressKey ? "quick-action-btn locate-action pressing" : "quick-action-btn locate-action"}
                 disabled={loading || !noteId}
-                title={noteId ? "点按定位这条行内链接的卡片，按住在浮窗定位" : "非 MarginNote 卡片链接不能定位"}
+                title={noteId ? "点按跳转到行内链接指向的卡片，长按在浮窗中定位" : "非 MarginNote 卡片链接不能定位"}
                 aria-label={`定位行内链接：${link.displayText || link.url}`}
                 onPointerDown={(event) => onLocateStart(event, comment, link, linkIndex)}
                 onPointerMove={(event) => { if (pressingKey === pressKey && isPointerOutsideTarget(event)) onLocateCancel(event, comment, link, linkIndex); }}
@@ -6531,7 +5738,7 @@ function InlineMergeDialog({ dialog, loading, onClose }) {
         </section>
 
         <section className="merge-section">
-          <h3>组合链接</h3>
+          <h3>编辑链接文本和地址</h3>
           <div className="merge-builder-row">
             <input aria-label="显示文本" readOnly={busy} value={builderText} onChange={(event) => setBuilderText(event.target.value)} placeholder="显示文本" />
             <input aria-label="链接地址" readOnly={busy} value={builderLink} onChange={(event) => setBuilderLink(event.target.value)} placeholder="链接地址" />
@@ -6561,7 +5768,7 @@ function InlineMergeDialog({ dialog, loading, onClose }) {
             <Button className="secondary" disabled={busy || !cookingText} onClick={() => {
               setCookingText("");
               focusCooking();
-            }}>清空内容</Button>
+            }}>清空最终内容</Button>
           </div>
         </section>
 

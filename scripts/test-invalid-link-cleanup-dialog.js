@@ -7,7 +7,8 @@ const vm = require("vm");
 const root = path.join(__dirname, "..");
 const appPath = path.join(root, "web", "src", "App.jsx");
 const stylesPath = path.join(root, "web", "src", "styles.css");
-const source = fs.readFileSync(appPath, "utf8");
+const source = fs.readFileSync(path.join(__dirname, "../web/src/lib/batchFeedback.js"), "utf8") + "\n" +
+  fs.readFileSync(appPath, "utf8");
 const styles = fs.readFileSync(stylesPath, "utf8");
 
 function matchingBrace(text, openIndex) {
@@ -418,8 +419,8 @@ function makeContext(send) {
   assert.ok(dialog.includes('aria-busy={busy ? "true" : undefined}'));
   assert.ok(dialog.includes('role="alert"'));
   assert.ok(dialog.includes("重试扫描"));
-  assert.ok(dialog.includes("迟到结果不会再写入界面"));
-  assert.ok(dialog.includes("这些链接不会被清理"));
+  assert.ok(dialog.includes("只读扫描会继续，扫描结果不会再显示"));
+  assert.ok(dialog.includes("这些链接会保留"));
   assert.ok(dialog.includes("summary.removable <= 0"));
   assert.ok(dialog.includes("!preview?.signature"), "the dangerous action must remain disabled without a preview signature");
   assert.ok(!dialog.includes("window.confirm"));

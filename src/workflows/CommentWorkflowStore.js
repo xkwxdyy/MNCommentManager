@@ -8,7 +8,7 @@ var __MN_COMMENT_WORKFLOW_STORE__ = (function () {
       ["keepFirstContent", "只保留第一条内容"],
       ["convertHtmlCommentsToMarkdown", "转换 HTML 为 Markdown"],
       ["convertNotesToNoExcerpt", "转为非摘录版"],
-      ["removeAllLinkComments", "去掉所有链接"],
+      ["removeAllLinkComments", "删除所有纯卡片链接评论"],
       ["clearInvalidLinks.card", "清除失效卡片链接", "card"],
       ["clearInvalidLinks.markdown", "清除失效 Markdown 行内链接", "markdown"],
       ["clearInvalidLinks.all", "清除全部失效链接", "all"],
@@ -176,12 +176,12 @@ var __MN_COMMENT_WORKFLOW_STORE__ = (function () {
       if (!NSFileManager.defaultManager().fileExistsAtPath(backup)) {
         if (!original || !original.writeToFileAtomically(backup, true)) throw new Error("工作流迁移备份失败，原配置已保留");
         if (JSON.stringify(canonicalValue(decodeData(readData(backup)))) !== JSON.stringify(canonicalValue(decodeData(original)))) {
-          throw new Error("工作流迁移备份未通过回读校验，原配置已保留");
+          throw new Error("无法确认工作流备份是否完整，原配置已保留。");
         }
       }
     }
     writeDocument(document.workflows);
-    return verifyStoredWorkflows(document.workflows, "工作流迁移结果未通过回读校验，请从备份恢复配置");
+    return verifyStoredWorkflows(document.workflows, "无法确认迁移后的工作流是否完整，请从备份恢复配置。");
   }
 
   function normalizeScope(scope) {
@@ -208,7 +208,7 @@ var __MN_COMMENT_WORKFLOW_STORE__ = (function () {
   function normalizeSelector(selector) {
     if (selector === undefined || selector === null) return { selector: {}, error: "" };
     if (typeof selector !== "object" || Array.isArray(selector)) {
-      return { selector: {}, error: "选择器必须是对象" };
+      return { selector: {}, error: "评论筛选条件无效，请重新设置。" };
     }
     const source = normalizeOptions(selector);
     if (source.position === undefined || source.position === null || source.position === "") {
@@ -335,9 +335,9 @@ var __MN_COMMENT_WORKFLOW_STORE__ = (function () {
     writeDocument(document.workflows);
     // Verify the actual file instead of trusting the write boolean or echoing the draft.
     try {
-      verifyStoredWorkflows(document.workflows, "工作流回读内容与保存请求不一致");
+      verifyStoredWorkflows(document.workflows, "重新读取的工作流与提交的内容不同");
     } catch (cause) {
-      const error = new Error("保存结果未确认：工作流文件未通过回读校验，请核对保存状态；当前草稿已保留");
+      const error = new Error("无法确认工作流是否已保存。草稿已保留，请先核对工作流列表。");
       error.code = "WORKFLOW_SAVE_UNCONFIRMED";
       error.details = { message: cause && cause.message ? cause.message : String(cause) };
       throw error;
@@ -370,7 +370,7 @@ var __MN_COMMENT_WORKFLOW_STORE__ = (function () {
     const next = document.workflows.filter((item) => item.id !== normalizedId);
     if (next.length === document.workflows.length) return false;
     writeDocument(next);
-    verifyStoredWorkflows(next, "工作流删除结果未通过回读校验");
+    verifyStoredWorkflows(next, "无法确认工作流是否已删除");
     return true;
   }
 
@@ -401,7 +401,7 @@ var __MN_COMMENT_WORKFLOW_STORE__ = (function () {
     if (JSON.stringify(currentIds) !== JSON.stringify(expectedIds)) throw new Error("菜单顺序已变化，请重新打开管理器后排序");
     document.workflows.forEach((item) => { item.menu[mode].order = order.get(item.id); });
     writeDocument(document.workflows);
-    return sortForMenu(verifyStoredWorkflows(document.workflows, "菜单排序结果未通过回读校验").workflows);
+    return sortForMenu(verifyStoredWorkflows(document.workflows, "无法确认菜单顺序是否已保存").workflows);
   }
 
   function recordUsage(id) {

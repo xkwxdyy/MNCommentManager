@@ -7,7 +7,8 @@ const html = fs.readFileSync(path.join(root, "web", "index.html"), "utf8");
 const build = fs.readFileSync(path.join(root, "scripts", "web-build.js"), "utf8");
 const manifestTest = fs.readFileSync(path.join(root, "scripts", "test-update-manifest.js"), "utf8");
 const css = fs.readFileSync(path.join(root, "web", "src", "styles.css"), "utf8").replace('@import "./theme.css";', () => fs.readFileSync(path.join(root, "web", "src", "theme.css"), "utf8"));
-const app = fs.readFileSync(path.join(root, "web", "src", "App.jsx"), "utf8");
+const app = fs.readFileSync(path.join(__dirname, "../web/src/lib/panelInteraction.js"), "utf8") + "\n" +
+  fs.readFileSync(path.join(root, "web", "src", "App.jsx"), "utf8");
 const metadata = JSON.parse(fs.readFileSync(path.join(root, "src", "mnaddon.json"), "utf8"));
 
 assert.ok(/<html\s+lang="zh-CN">/.test(html), "the development entry must declare the UI language");

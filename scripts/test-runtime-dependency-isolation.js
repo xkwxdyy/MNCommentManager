@@ -211,6 +211,7 @@ function loadAddon({
 {
   const result = loadMain();
   assert.deepStrictEqual(result.required, [
+    "mnutils-capability-guard",
     "WebDevServerConfig",
     "HandwritingDecoder",
     "HandwritingPreview",

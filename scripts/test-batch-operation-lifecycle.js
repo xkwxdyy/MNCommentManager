@@ -173,8 +173,8 @@ function makeContext(send) {
     "setDestination(event.target.value); invalidateBatchPreview();",
   ].forEach((needle) => assert.ok(batch.includes(needle), `criteria update must invalidate preview: ${needle}`));
 
-  assert.ok(batch.includes('{batchOperationKind === "preview" ? "预览中…" : "预览匹配"}'));
-  assert.ok(batch.includes('{batchOperationKind === "execute" ? "执行中…" : "执行当前操作"}'));
+  assert.ok(batch.includes('{batchOperationKind === "preview" ? "预览中…" : "预览匹配数量"}'));
+  assert.ok(batch.includes('{batchOperationKind === "execute" ? "执行中…" : `${state.catalog?.find(item => item.id === action)?.title || "执行操作"}（修改 ${state.noteIds?.length || 0} 张卡片）`}'));
   assert.ok(batch.includes('aria-busy={busy || savingRecording ? "true" : undefined}'));
   assert.ok(batch.includes('role={editorMessageKind === "error" ? "alert" : "status"}'));
   assert.ok(batch.includes('disabled={!hasCurrentSelection || busy || savingRecording || !!selectorError}'));

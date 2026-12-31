@@ -20,7 +20,7 @@ var __MN_COMMENT_WORKFLOW_RUNNER__ = (function () {
     },
     {
       id: "removeAllLinkComments",
-      title: "去掉所有链接",
+      title: "删除所有纯卡片链接评论",
       dangerous: true,
       mutation: "removeAllLinkCommentsForNotes",
     },
@@ -84,7 +84,7 @@ var __MN_COMMENT_WORKFLOW_RUNNER__ = (function () {
     });
     __MN_COMMENT_WORKFLOW_REGISTRY__.registerBuiltinAction({
       id: "convertSelectedHtmlToMarkdown",
-      title: "转换选中的 HTML 评论",
+      title: "将选中的 HTML 评论转为 Markdown",
       scope: "both",
       input: "selection",
       dangerous: true,
@@ -121,7 +121,7 @@ var __MN_COMMENT_WORKFLOW_RUNNER__ = (function () {
     });
     __MN_COMMENT_WORKFLOW_REGISTRY__.registerBuiltinAction({
       id: "reverseSelectedComments",
-      title: "反转选中评论排列",
+      title: "倒排选中的评论",
       scope: "both",
       input: "selection",
       dangerous: true,
@@ -399,8 +399,8 @@ var __MN_COMMENT_WORKFLOW_RUNNER__ = (function () {
         const step = workflow.steps[index];
         try {
           if (!isLiveContext(context)) throw new Error(context.mode === "single"
-            ? "单卡上下文已关闭或发生变化，请重新打开菜单"
-            : "多卡上下文已关闭或发生变化，请重新选择卡片");
+            ? "当前卡片已关闭或状态已变，请重新打开菜单"
+            : "多卡选择已失效，请重新选择卡片");
           if (index === start) {
             for (const plan of context.confirmedPlans || []) {
               if (index <= plan.last && action.id !== plan.id) plan.read({ expectedSignature: plan.preview.signature });

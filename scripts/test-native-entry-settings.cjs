@@ -113,15 +113,15 @@ assert.deepEqual(reenabled, { ...jointResult, enableDynamicSingleCardButton: tru
 assert.deepEqual(plain(load().getSettings()), reenabled, "re-enabling cannot reset custom gestures, individual switches or order");
 if (isStage) {
   const app = fs.readFileSync(path.join(stage, "web/src/App.jsx"), "utf8");
-  assert.equal(app.split('saveSetting("autoHideNativeDuplicates", event.target.checked, "自动隐藏重复动态入口")').length - 1, 1);
+  assert.equal(app.split('saveSetting("autoHideNativeDuplicates", event.target.checked, "自动隐藏与卡片菜单重复的默认浮动按钮")').length - 1, 1);
   assert.match(app, /checked=\{settings\?\.autoHideNativeDuplicates !== false\}\s+disabled=\{busy\}/);
   assert.ok(app.indexOf('saveSetting("autoHideNativeDuplicates"') > app.indexOf('saveSetting("enableDynamicSingleCardButton"'));
-  assert.ok(app.indexOf('saveSetting("autoHideNativeDuplicates"') < app.indexOf('<fieldset className={`dynamic-button-settings'));
+  assert.ok(app.indexOf('saveSetting("autoHideNativeDuplicates"') > app.indexOf('<fieldset className={`dynamic-button-settings'));
 } else {
   const assets = path.join(runtime, "web-dist/assets");
   const app = fs.readdirSync(assets).filter(name => name.endsWith(".js")).map(name => fs.readFileSync(path.join(assets, name), "utf8")).join("\n");
   assert.ok(app.includes("autoHideNativeDuplicates"), "the rebuilt package must include the new setting key");
-  assert.ok(app.includes("自动隐藏重复动态入口"), "the rebuilt package must include the new checkbox label");
+  assert.ok(app.includes("自动隐藏与卡片菜单重复的默认浮动按钮"), "the rebuilt package must include the new checkbox label");
   assert.ok(app.includes("当前原生卡片菜单提供相应功能时，隐藏重复的默认浮动入口；自定义动作及原有显示设置继续保留。"), "the rebuilt package must include its explanation");
 }
 console.log("adaptive settings: default, toggle, reload, invalid input, legacy preferences, combined bridge transactions, refresh and UI checks passed");

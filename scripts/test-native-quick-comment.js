@@ -235,7 +235,7 @@ test('dragging the visible native grip moves the panel while keeping the draft a
   const keyboard = { x: 0, y: 430, width: 900, height: 170 };
   s.notify('WillShow', keyboard);
   const panel = s.panel(), before = { ...panel.frame };
-  const title = panel.subviews.find(view => view.accessibilityLabel === '拖动移动输入框');
+  const title = panel.subviews.find(view => view.accessibilityLabel === '拖动以移动输入框');
   assert(title && title.subviews.length, 'the visible grip must accept a pan');
   const gesture = title.gestureRecognizers[0];
   const pan = (state, x, y) => {
@@ -443,7 +443,7 @@ test('native input actions expose their operation and Markdown state explicitly'
   const submit = controls.find(view => view.selector === 'mncmNativeSubmit');
   assert.equal(markdown.title, 'Markdown'); assert.equal(markdown.accessibilityValue, '未启用');
   assert.equal(submit.title, '添加'); assert.equal(submit.accessibilityLabel, '添加评论');
-  assert(body.subviews.some(view => view.text === '输入评论内容'));
+  assert(body.subviews.some(view => view.text === '回车换行，点按添加'));
   s.click('mncmNativeMarkdown'); assert.equal(markdown.accessibilityValue, '已启用');
   s.input().text = '等待核对'; s.change(); s.saveError(true); s.click('mncmNativeSubmit'); s.flush();
   assert.equal(submit.title, '核对'); assert.equal(submit.accessibilityLabel, '核对保存结果');
@@ -645,7 +645,7 @@ async function handwritingCases() {
   classic.notify('WillChangeFrame', { x: 0, y: 203, width: 375, height: 337 });
   const panel = classic.panel(), tools = panel.subviews.filter(v => v.selector);
   assert.equal(tools.length, 4);
-  const grip = panel.subviews.find(v => v.accessibilityLabel === '拖动移动输入框');
+  const grip = panel.subviews.find(v => v.accessibilityLabel === '拖动以移动输入框');
   for (const action of tools) {
     const a = action.frame;
     assert(panel.frame.y + a.y + a.height <= 203 && a.width >= 44 && a.height >= 44);

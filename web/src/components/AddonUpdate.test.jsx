@@ -36,7 +36,7 @@ it('checks and installs only the Native selected version, retaining the running 
 it('offline data has an explicit label and never permits installation', async () => {
   state = { ...state, phase: 'offline', result: { latestVersion: '0.1.30', offline: true, updateAvailable: true } };
   await act(async () => root.unmount()); await mount();
-  expect(host.textContent).toContain('离线资料版本'); expect(button('下载并安装').disabled).toBe(true);
+  expect(host.textContent).toContain('离线记录的版本'); expect(button('下载并安装').disabled).toBe(true);
 });
 it('renders only the selected version notes as text', async () => {
   await click(button('检查更新')); await click(button('更新说明'));

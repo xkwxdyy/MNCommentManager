@@ -39,7 +39,7 @@ var __MN_RICH_COMMENTS_MNCommentManagerAddon__ = (function () {
   function note(id) {
     if (typeof id !== 'string' || !id) fail('没有读取到当前卡片，请重新打开评论管理器');
     const wrapped = __MN_COMMENT_DATA__.getWrappedNoteById(id);
-    if (!wrapped) fail('没有找到这张卡片，请刷新后再试');
+    if (!wrapped) fail('找不到卡片，请刷新后重试');
     return { wrapped, raw: wrapped.note || wrapped, id };
   }
   const rows = (n) => Array.from(n.raw.comments || []);
@@ -527,7 +527,7 @@ var __MN_RICH_COMMENTS_MNCommentManagerAddon__ = (function () {
     before.splice(index, 1);
     const expected = fingerprintRows(before);
     n.raw.removeCommentByIndex(index);
-    if (fingerprint(n) !== expected) fail('评论删除未通过回读校验');
+    if (fingerprint(n) !== expected) fail('无法确认评论是否已删除');
   }
   function removeLast(n, index) {
     const before = rows(n);

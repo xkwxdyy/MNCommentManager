@@ -5,7 +5,8 @@ const path = require("path");
 const vm = require("vm");
 
 const root = path.join(__dirname, "..");
-const source = fs.readFileSync(path.join(root, "web", "src", "App.jsx"), "utf8");
+const source = fs.readFileSync(path.join(__dirname, "../web/src/lib/batchFeedback.js"), "utf8") + "\n" +
+  fs.readFileSync(path.join(root, "web", "src", "App.jsx"), "utf8");
 
 function matchingBrace(text, openIndex) {
   let depth = 0;
@@ -199,7 +200,7 @@ function makeRunContext(send) {
     assert.strictEqual(context.commandInFlightRef.current, null);
     assert.deepStrictEqual(events, [
       ["loading", true],
-      ["status", "正在处理上一项操作，请稍候"],
+      ["status", "上一项操作还没完成，请稍候"],
       ["status", "Native 完成"],
       ["loading", false],
     ]);

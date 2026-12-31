@@ -7,7 +7,8 @@ const vm = require("vm");
 const rootDir = path.join(__dirname, "..");
 const previewSource = fs.readFileSync(runtimePath("HandwritingPreview.js"), "utf8");
 const commentDataSource = fs.readFileSync(runtimePath("CommentData.js"), "utf8");
-const appSource = fs.readFileSync(path.join(rootDir, "web/src/App.jsx"), "utf8");
+const appSource = fs.readFileSync(path.join(__dirname, "../web/src/lib/commentProjection.js"), "utf8") + "\n" +
+  fs.readFileSync(path.join(rootDir, "web/src/App.jsx"), "utf8");
 const cssSource = fs.readFileSync(path.join(rootDir, "web/src/styles.css"), "utf8");
 const panelSource = fs.readFileSync(runtimePath("WebPanelController.js"), "utf8");
 

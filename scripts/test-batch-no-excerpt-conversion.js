@@ -872,7 +872,7 @@ assert(workflowContext.__MN_COMMENT_WORKFLOW_STORE__.templates().some((workflow)
 assert(addonSource.includes("runSingleConvertToNoExcerpt: async function"));
 assert(bridgeSource.includes("updateLinkCommentFromClipboard"));
 assert(bridgeSource.includes("mergeCommentsToExcerpt"));
-assert(webAppSource.includes('checkboxLabel: "合并到摘录"'));
+assert(webAppSource.includes('checkboxLabel: !canMergeToExcerpt || forceMergeToExcerpt ? "合并到摘录" : "合并到摘录（更改后将记住这项选择）"'));
 assert(webAppSource.includes('runCommand("mergeCommentsToExcerpt"'));
 assert(webAppSource.includes("selectedComments.length >= (excerptSelected ? 1 : 2)"));
 assert(webAppSource.includes("const canMergeToExcerpt = selectedCommentsCanMergeToExcerpt"));

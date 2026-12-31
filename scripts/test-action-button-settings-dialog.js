@@ -5,7 +5,8 @@ const vm = require("vm");
 
 const appPath = path.join(__dirname, "..", "web", "src", "App.jsx");
 const stylesPath = path.join(__dirname, "..", "web", "src", "styles.css");
-const source = fs.readFileSync(appPath, "utf8");
+const source = fs.readFileSync(path.join(__dirname, "../web/src/lib/batchFeedback.js"), "utf8") + "\n" +
+  fs.readFileSync(appPath, "utf8");
 const styles = fs.readFileSync(stylesPath, "utf8");
 
 function matchingBrace(text, openIndex) {
@@ -137,11 +138,11 @@ const { persistActionButtonSetting: persist, applyActionButtonSettingsForSession
       },
       "showBatchButton",
       false,
-      "多选卡片时显示操作入口",
+      "选中多张卡片时显示评论按钮",
     );
     assert.deepStrictEqual(JSON.parse(JSON.stringify(result)), {
       kind: "success",
-      message: "“多选卡片时显示操作入口”已保存",
+      message: "“选中多张卡片时显示评论按钮”已保存",
       settings: { showBatchButton: false, enableDynamicSingleCardButton: true },
     });
     assert.deepStrictEqual(calls, [["change", { showBatchButton: false }]], "a confirmed save must not issue an unnecessary readback");
@@ -161,7 +162,7 @@ const { persistActionButtonSetting: persist, applyActionButtonSettingsForSession
       },
       "showBatchButton",
       false,
-      "多选卡片时显示操作入口",
+      "选中多张卡片时显示评论按钮",
     );
     assert.strictEqual(result.kind, "success");
     assert.ok(result.message.includes("完成核对"));
@@ -202,7 +203,7 @@ const { persistActionButtonSetting: persist, applyActionButtonSettingsForSession
       async () => ({ showBatchButton: true }),
       "showBatchButton",
       false,
-      "多选卡片时显示操作入口",
+      "选中多张卡片时显示评论按钮",
     );
     assert.strictEqual(result.kind, "error");
     assert.ok(result.message.includes("write failed"));
@@ -217,7 +218,7 @@ const { persistActionButtonSetting: persist, applyActionButtonSettingsForSession
       async () => { throw new Error("read failed"); },
       "showBatchButton",
       false,
-      "多选卡片时显示操作入口",
+      "选中多张卡片时显示评论按钮",
     );
     assert.strictEqual(result.kind, "error");
     assert.ok(result.message.includes("write failed"));
@@ -283,12 +284,12 @@ const { persistActionButtonSetting: persist, applyActionButtonSettingsForSession
   assert.ok(dialog.includes("tabIndex={-1}"));
   assert.ok(dialog.includes('role={feedback.kind === "error" || feedback.kind === "warning" ? "alert" : "status"}'));
   assert.ok(dialog.includes("关闭窗口不会取消本次保存"), "the pending state must not imply that closing cancels a Native mutation");
-  assert.ok(dialog.includes('onChange={(event) => saveSetting("showBatchButton", event.target.checked, "多选卡片时显示操作入口")}'));
+  assert.ok(dialog.includes('onChange={(event) => saveSetting("showBatchButton", event.target.checked, "选中多张卡片时显示评论按钮")}'));
   assert.ok(dialog.includes('onChange={(event) => saveSetting("enableDynamicSingleCardButton", event.target.checked, "单卡浮动按钮")}'));
   assert.strictEqual((dialog.match(/persistActionButtonSetting\(/g) || []).length, 1, "each user change must pass through one guarded save lifecycle");
   assert.ok(dialog.includes("if (loading || savingRef.current) return"), "same-tick duplicate settings mutations must be blocked synchronously");
   assert.ok(dialog.includes("disabled={busy}"), "both settings must be locked while one write/readback sequence is pending");
-  assert.ok(dialog.includes('<Button className="primary" onClick={requestClose}>完成</Button>'));
+  assert.ok(dialog.includes('<Button className="primary" onClick={requestClose}>关闭</Button>'));
   assert.ok(!dialog.includes("window.confirm"));
   assert.ok(!dialog.includes("AbortController"), "the UI must not claim it can cancel an already-started Native save");
 

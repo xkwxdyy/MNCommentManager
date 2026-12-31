@@ -424,6 +424,10 @@
     "target": "mnaddon.json"
   },
   {
+    "source": "src/shared/mnutils-capability-guard.js",
+    "target": "mnutils-capability-guard.js"
+  },
+  {
     "source": "src/update-fallback/mncommentmanager.json",
     "target": "update-fallback/mncommentmanager.json"
   },

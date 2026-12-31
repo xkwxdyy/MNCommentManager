@@ -1,3 +1,4 @@
+JSB.require("mnutils-capability-guard");
 JSB.require("WebDevServerConfig");
 JSB.require("HandwritingDecoder");
 JSB.require("HandwritingPreview");

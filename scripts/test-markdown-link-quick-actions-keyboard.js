@@ -5,7 +5,8 @@ const vm = require("vm");
 
 const appPath = process.env.MNCM_APP_PATH || path.join(__dirname, "..", "web", "src", "App.jsx");
 const stylesPath = process.env.MNCM_STYLES_PATH || path.join(__dirname, "..", "web", "src", "styles.css");
-const source = fs.readFileSync(appPath, "utf8");
+const source = fs.readFileSync(path.join(__dirname, "../web/src/lib/panelInteraction.js"), "utf8") + "\n" +
+  fs.readFileSync(appPath, "utf8");
 const styles = fs.readFileSync(stylesPath, "utf8");
 
 function matchingBrace(text, openIndex) {
@@ -168,7 +169,7 @@ assert.notStrictEqual(listStart, -1, "MarkdownLinkList must exist");
 assert.notStrictEqual(listEnd, -1, "MarkdownLinkList source boundary must exist");
 const listSource = source.slice(listStart, listEnd);
 
-const locateMarker = 'title={noteId ? "点按定位这条行内链接的卡片，按住在浮窗定位" : "非 MarginNote 卡片链接不能定位"}';
+const locateMarker = 'title={noteId ? "点按跳转到行内链接指向的卡片，长按在浮窗中定位" : "非 MarginNote 卡片链接不能定位"}';
 const editMarker = 'title="编辑这条行内链接"';
 const locateTitleStart = listSource.indexOf(locateMarker);
 const editTitleStart = listSource.indexOf(editMarker, locateTitleStart);

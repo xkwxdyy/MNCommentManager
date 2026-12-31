@@ -212,7 +212,7 @@ var __MN_WEB_BRIDGE_COMMANDS_MNCommentManagerAddon = (function () {
 
   function previewInvalidLinkCleanup(context, payload) {
     const note = __MN_COMMENT_DATA__.getWrappedNoteById(payload && payload.noteId);
-    if (!note) throw new Error("没有找到这张卡片，请刷新后再试");
+    if (!note) throw new Error("找不到卡片，请刷新后重试");
     return __MN_COMMENT_MUTATIONS__.previewInvalidLinkCleanupForNotes([note], {
       allowSingle: true,
       mode: payload && payload.mode,
@@ -221,7 +221,7 @@ var __MN_WEB_BRIDGE_COMMANDS_MNCommentManagerAddon = (function () {
 
   function clearInvalidLinks(context, payload) {
     const note = __MN_COMMENT_DATA__.getWrappedNoteById(payload && payload.noteId);
-    if (!note) throw new Error("没有找到这张卡片，请刷新后再试");
+    if (!note) throw new Error("找不到卡片，请刷新后重试");
     const result = __MN_COMMENT_MUTATIONS__.clearInvalidLinksForNotes([note], {
       allowSingle: true,
       mode: payload && payload.mode,

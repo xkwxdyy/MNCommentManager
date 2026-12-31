@@ -237,7 +237,7 @@ it('supports collapsible sidebar rail with search wake, lossless module title an
   expect(rootShell.getAttribute('data-has-selection')).toBe('true');
   const quickBar=host.querySelector('.right-pane-quick-actions');
   expect(quickBar).not.toBeNull();
-  expect(quickBar.textContent).toContain('编辑所选');
+  expect(quickBar.textContent).toContain('编辑文本');
   expect(quickBar.textContent).toContain('删除所选');
 
   await click(card(6).querySelector('input[type="checkbox"]'));

@@ -625,7 +625,7 @@ var __MN_BATCH_COMMENT_ACTIONS__ = (function () {
       tableItem(addon, `  只保留第一条内容（${context.notes.length} 张）`, "runBatchKeepFirstContent:"),
       tableItem(addon, `  转换 HTML 为 Markdown（${context.notes.length} 张）`, "runBatchConvertHtmlToMarkdown:"),
       tableItem(addon, `  转为非摘录版（${context.notes.length} 张）`, "runBatchConvertToNoExcerpt:"),
-      tableItem(addon, `  去掉所有链接（${context.notes.length} 张）`, "runBatchRemoveAllLinks:"),
+      tableItem(addon, `  删除所有纯卡片链接评论（${context.notes.length} 张）`, "runBatchRemoveAllLinks:"),
       tableItem(addon, "  清除失效链接 ➡️", "openBatchInvalidLinkMenu:"),
       tableItem(addon, `  清空所有评论（${context.notes.length} 张）`, "runBatchClearAllComments:"),
       tableItem(addon, `  清空所有标题（${context.notes.length} 张）`, "runBatchClearAllTitles:"),
@@ -761,7 +761,7 @@ var __MN_BATCH_COMMENT_ACTIONS__ = (function () {
       `无评论：${stats.noCommentCards} 张，不变。`,
       `预计删除 ${stats.removableComments} 条评论。`,
       "",
-      "这个操作不会清理目标卡片中的反向链接。",
+      "目标卡片中的反向链接会保留。",
     ].join("\n");
     return MNUtil.confirm("确认清空所有评论？", message, ["取消", "确认清空"]);
   }
@@ -792,7 +792,7 @@ var __MN_BATCH_COMMENT_ACTIONS__ = (function () {
       "",
       "只删除纯卡片链接评论，不处理 Markdown 行内链接，也不清理目标卡片中的反向链接。",
     ].join("\n");
-    return MNUtil.confirm("确认去掉所有链接？", message, ["取消", "确认去掉"]);
+    return MNUtil.confirm("删除所有纯卡片链接评论？", message, ["取消", "删除纯卡片链接"]);
   }
 
   async function runClearInvalidLinks(addon, sender) {

@@ -112,7 +112,7 @@ it('normal finger spreading after recognition retains the range',async()=>{
 
 it('comment gaps and body anchors can launch selection without link navigation',async()=>{
   await touch('touchstart',points(72,card(0)));await touch('touchmove',points(180,card(0)));await touch('touchend',[]);
-  expect(selected()).toEqual([0,1,2]);await click(button('清空'));
+  expect(selected()).toEqual([0,1,2]);await click(button("清空选择"));
   snapshot={...snapshot,comments:snapshot.comments.map(c=>c.index===2?{...c,text:'[正文链接](https://example.com)'}:c)};
   await click(button('刷新'));geometry();const anchor=card(2).querySelector('a');expect(anchor).toBeTruthy();
   await drag(180,260,anchor);await touch('touchend',[]);expect(selected()).toEqual([2,3]);expect(anchor.isConnected).toBe(true);expect(MNBridge.send).toHaveBeenCalledTimes(1);
@@ -121,7 +121,7 @@ it('comment gaps and body anchors can launch selection without link navigation',
 it('release before a frame commits the pending range, while Escape discards it',async()=>{
   await touch('touchstart',points(20,card(0)));await touch('touchmove',points(260,card(0)),card(0),true,false);
   expect(selected()).toEqual([]);await touch('touchend',[]);expect(selected()).toEqual([0,1,2,3]);expect(frames.size).toBe(0);
-  await click(button('清空'));await touch('touchstart',points(20,card(0)));await touch('touchmove',points(260,card(0)),card(0),true,false);
+  await click(button("清空选择"));await touch('touchstart',points(20,card(0)));await touch('touchmove',points(260,card(0)),card(0),true,false);
   await act(async()=>host.querySelector('.comment-manager').dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true})));
   await touch('touchend',[]);expect(selected()).toEqual([]);expect(frames.size).toBe(0);
 });
@@ -132,6 +132,6 @@ it('release outside the pane before a frame uses the last visible endpoint',asyn
 });
 
 it('explicit toolbar selection supersedes an unfinished gesture',async()=>{
-  await click(card(4).querySelector('input'));await drag(20,180);await click(button('清空'));expect(selected()).toEqual([]);
+  await click(card(4).querySelector('input'));await drag(20,180);await click(button("清空选择"));expect(selected()).toEqual([]);
   await touch('touchmove',points(260,card(0)));expect(selected()).toEqual([]);await touch('touchend',[]);expect(selected()).toEqual([]);
 });

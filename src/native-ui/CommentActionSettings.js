@@ -81,7 +81,7 @@ var __MN_COMMENT_ACTION_SETTINGS__ = (function () {
         else store.setObjectForKey(entry.value, entry.key);
       }
       for (const { key, value } of entries) {
-        if (!matchesStored(store.objectForKey(key), value)) throw new Error("偏好设置保存后回读不一致");
+        if (!matchesStored(store.objectForKey(key), value)) throw new Error("重新读取的偏好设置与保存时不同");
       }
       if (returnSettings) return readSettings(store, true);
     } catch (error) {

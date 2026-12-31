@@ -37,7 +37,7 @@ var __MN_COMMENT_MODULE_STORE__ = (function () {
     const data = NSJSONSerialization.dataWithJSONObjectOptions(normalized, 0);
     if (!data || !data.writeToFileAtomically(p.file, true)) throw new Error('模块配置保存失败，设置草稿已保留');
     const verified = read();
-    if (JSON.stringify(verified) !== JSON.stringify(normalized)) throw new Error('模块配置回读不一致，请刷新后核对');
+    if (JSON.stringify(verified) !== JSON.stringify(normalized)) throw new Error('读取的模块设置与刚保存的内容不同，请刷新后核对');
     return verified;
   }
   return { read, snapshot, save };

@@ -10,7 +10,7 @@ const MODE_OPTIONS = [
   { key: 'markdown', label: 'Markdown' },
   { key: 'rich', label: '富文本' },
 ];
-const PREVIEW_PLACEHOLDER = '输入正文后在这里预览';
+const PREVIEW_PLACEHOLDER = '输入正文后即可预览';
 // What happens to the existing comment when it is saved under another type.
 const CONVERSION_NOTES = {
   'rich>text': '保存后将移除字号、字体和颜色，只保留正文。',

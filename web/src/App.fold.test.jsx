@@ -197,7 +197,7 @@ it("returns focus to the selected card when an editor opened from the menu close
   await act(async () => window.__MNCommentManagerNativeSync({ snapshot: { ...snapshot, comments: snapshot.comments.map((comment) => ({ ...comment, capabilities: { ...comment.capabilities, canCopyText: true, canEditText: true } })) } }));
   await click(card(0).querySelector("input"));
   await click(host.querySelector("#selection-actions-toggle"));
-  await click(button("编辑文本"));
+  await click([...host.querySelectorAll("#selection-actions-panel button")].find(node => node.textContent === "编辑文本"));
   expect(host.querySelector("#selection-actions-panel").hidden).toBe(true);
   await click(button("取消"));
   await act(async () => new Promise((resolve) => setTimeout(resolve, 30)));
