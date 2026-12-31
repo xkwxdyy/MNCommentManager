@@ -3602,7 +3602,7 @@ function BatchCommentEditor({ state, active = true, onClose, onStatus }) {
         {recording || steps.length > 0 || name.trim() || recordingSaveFeedback ? (
           <section className="batch-recording" aria-busy={savingRecording ? "true" : undefined}>
             <h3>已录制的步骤{recording ? "（录制中）" : "（已停止）"}</h3>
-            <p className="batch-recording-hint">仅记录“执行当前操作”成功完成的动作；停止录制后仍可保存为工作流。</p>
+            <p className="batch-recording-hint">只记录执行成功的动作。停止录制后仍可保存为工作流。</p>
             <p>{steps.length ? steps.map((step, index) => <span key={index}>{index + 1}. {step.kind === "select" ? selectorTitle(step) : actionTitle(step.actionId)}</span>) : "尚未录制操作"}</p>
             <div className="batch-recording-save">
               <input
@@ -4171,9 +4171,9 @@ function SelectorEditor({ selector, onChange, disabled = false }) {
   );
 }
 
-function parameterSummary(schema, options = {}) {
+function parameterSummary(schema, options) {
   return schema.map(field => {
-    const value = Object.prototype.hasOwnProperty.call(options, field.key) ? options[field.key] : field.default;
+    const value = options && Object.prototype.hasOwnProperty.call(options, field.key) ? options[field.key] : field.default;
     if (value === undefined) return field.label + "未设置";
     if (field.type === "enum") return field.choices.find(choice => choice.value === value)?.label ?? field.label + "需重选";
     if (field.type === "boolean") return field.label + (value ? "：开" : "：关");
@@ -4183,8 +4183,15 @@ function parameterSummary(schema, options = {}) {
 }
 
 function ActionOptionsEditor({ actionId, descriptor, options, onChange, disabled = false }) {
-  if (Array.isArray(descriptor?.parameterSchema)) {
-    return <WorkflowParameters schema={descriptor.parameterSchema} options={options} onChange={onChange} disabled={disabled} />;
+  const schema = descriptor?.parameterSchema;
+  const [open, setOpen] = useState(() => schema?.some(field =>
+    field.required && field.default === undefined && options?.[field.key] === undefined
+  ) ?? false);
+  if (Array.isArray(schema)) {
+    return <details className="workflow-step-options" open={open} onToggle={event => setOpen(event.currentTarget.open)}>
+      <summary>操作设置 · {parameterSummary(schema, options)}</summary>
+      <WorkflowParameters schema={schema} options={options} onChange={onChange} disabled={disabled} />
+    </details>;
   }
   if (["foldSelectedComments", "unfoldSelectedComments", "convertSelectedHtmlToMarkdown", "deleteSelectedComments", "reverseSelectedComments", "convertSelectedCardsToNoExcerpt", "keepFirstContent", "convertHtmlCommentsToMarkdown", "convertNotesToNoExcerpt", "removeAllLinkComments", "clearAllComments", "clearAllTitles"].includes(actionId)) {
     return <small className="workflow-options-hint">此动作没有需要配置的参数。</small>;
@@ -4492,7 +4499,7 @@ function WorkflowManagerDialog({ initialCatalog, initialWorkflows, initialTempla
       return "";
     }).find(Boolean);
     if (incompatibleAction) {
-      const message = `适用场景不匹配：${incompatibleAction}。请展开“名称与执行步骤”调整可执行场景。`;
+      const message = `适用场景不匹配：${incompatibleAction}。请展开“名称与执行步骤”，调整“适用的卡片范围”。`;
       onStatus?.(message);
       setWorkflowFeedback({ kind: "error", message });
       return;
@@ -4842,10 +4849,9 @@ function WorkflowManagerDialog({ initialCatalog, initialWorkflows, initialTempla
                     {step.kind === "select" ? (
                       <SelectorEditor selector={step.selector || {}} disabled={busy} onChange={(selector) => updateStep(index, { selector, selectorError: undefined })} />
                     ) : (
-                      actionDescriptor(step.actionId)?.parameterSchema?.length ? <details className="workflow-step-options" open={actionDescriptor(step.actionId).parameterSchema.some(field => field.required && field.default === undefined && step.options?.[field.key] === undefined) || undefined}>
-                        <summary>操作设置 · {parameterSummary(actionDescriptor(step.actionId).parameterSchema, step.options)}</summary>
+                      actionDescriptor(step.actionId)?.parameterSchema?.length ?
                         <ActionOptionsEditor actionId={step.actionId} descriptor={actionDescriptor(step.actionId)} options={step.options || {}} disabled={busy} onChange={(options) => updateStep(index, { options })} />
-                      </details> : null
+                        : null
                     )}
                   </div>
                   {step.kind === "select" || catalog.some((item) => item.id === step.actionId) ? null : <small className="workflow-missing">动作不可用，请检查扩展或更换动作</small>}
@@ -4901,7 +4907,7 @@ function WorkflowManagerDialog({ initialCatalog, initialWorkflows, initialTempla
               </label>)}
             </div>
             <small className="workflow-options-hint">菜单位置需要保存后才会生效。{draft.menu?.single?.position === "hidden" || draft.menu?.batch?.position === "hidden" ? "隐藏的工作流仍保留在已保存工作流列表中，可以重新设置为显示。" : "“直接显示”无需再打开工作流子菜单。"}</small>
-            {draft.scope !== "both" ? <small className="workflow-options-hint">此工作流仅用于{draft.scope === "single" ? "单选" : "多选"}卡片；可执行场景可以在“名称与执行步骤”中修改。</small> : null}
+            {draft.scope !== "both" ? <small className="workflow-options-hint">此工作流仅用于{draft.scope === "single" ? "单选" : "多选"}卡片。可在“名称与执行步骤”中修改“适用的卡片范围”。</small> : null}
             <details key={selectedId || "new"} className="workflow-secondary-actions">
               <summary>复制、恢复默认配置或删除</summary>
               {draft.id ? <p className="workflow-options-hint">累计使用 {draft.usageCount || 0} 次。</p> : null}

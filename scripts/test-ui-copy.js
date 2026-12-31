@@ -33,4 +33,28 @@ for (const [file, loss] of [
   assert.deepEqual(scan(file,source,() => false), clean);
   assert.equal(scan(file,source.replace(loss,""),() => false).failures.length,1,loss);
 }
+// A deletion sorts before the modified control. Its /dev/null hunk has no new lines.
+const { execFileSync, spawnSync } = require("node:child_process");
+const path = require("node:path");
+const cwd = fs.mkdtempSync(path.join(require("node:os").tmpdir(), "mn-copy-"));
+try {
+  const git = (...args) => execFileSync("git", args, { cwd });
+  git("init", "-q", "-b", "fixture");
+  for (const file of ["src/workflows/CommentWorkflowRunner.js", "src/workflows/CommentWorkflowStore.js", "web/src/App.jsx"]) {
+    const target = path.join(cwd, file);
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.copyFileSync(file, target);
+  }
+  const removed = path.join(cwd, "src/first.js");
+  fs.writeFileSync(removed, "const first = 1;\n");
+  git("add", ".");
+  git("-c", "user.name=Fixture", "-c", "user.email=fixture@localhost", "-c", "commit.gpgsign=false", "commit", "-qm", "baseline");
+  fs.unlinkSync(removed);
+  fs.appendFileSync(path.join(cwd, "web/src/App.jsx"), '\nMNUtil.showHUD("AI Source 已设置为…");\n');
+  const result = spawnSync(process.execPath, [require.resolve("./check-ui-copy")], { cwd, encoding: "utf8" });
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stderr, /web\/src\/App.jsx.*核对中英混排/);
+} finally {
+  fs.rmSync(cwd, { recursive: true, force: true });
+}
 console.log("UI copy fixtures passed");

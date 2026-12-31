@@ -24,6 +24,8 @@ beforeEach(async () => {
   MNBridge.send.mockImplementation(async (command, payload) => {
     if (command === 'getCurrentNoteComments') return { noteId: 'test', comments: [], excerpt: { present: false } };
     if (command === 'getWorkflowActionCatalog') return [{ id: 'clearAllTitles', title: '清空所有标题', scope: 'both', compatible: true, builtin: true, parameterSchema: [] },
+      { id: 'test.required', title: '填写标题', scope: 'both', compatible: true,
+        parameterSchema: [{ key: 'text', type: 'string', required: true, label: '标题' }] },
       { id: 'mergeSelectedComments', title: '合并评论', input: 'selection', scope: 'both', compatible: true,
         parameterSchema: [{ key: 'destination', type: 'enum', default: 'comment', label: '目标',
           choices: [{ value: 'comment', label: '生成一条评论' }, { value: 'excerpt', label: '合并到原生摘录' }] }] }];
@@ -264,4 +266,23 @@ it('warns about a pending whole-card step and shows the actual merge destination
   await click(details.querySelector('summary'));
   expect(details.open).toBe(false);
   expect(details.querySelector('summary').textContent).toContain('合并到原生摘录');
+});
+
+it('keeps a required parameter open and focused after the first character', async () => {
+  await click(host.querySelector('[data-workflow-create]'));
+  await choose('添加工作流动作', 'test.required');
+  await click(find('添加步骤'));
+  const details = host.querySelector('.workflow-step-options');
+  expect(details.open).toBe(true);
+  const input = details.querySelector('input');
+  input.focus();
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, '甲');
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  expect(details.querySelector('summary').textContent).toContain('甲');
+  expect(details.open).toBe(true);
+  expect(document.activeElement).toBe(input);
+  await click(details.querySelector('summary'));
+  expect(details.open).toBe(false);
 });

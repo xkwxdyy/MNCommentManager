@@ -91,7 +91,7 @@ if (require.main === module) {
     const base = refs && git("rev-parse",refs).trim() !== head
       ? git("merge-base","HEAD",refs).trim() : git("rev-list","-1","--skip=1","HEAD").trim() || head;
     let current;
-    for (const line of git("diff","--no-ext-diff","-U0",base,"--","src","web/src").split("\n")) {
+    for (const line of git("diff","--no-ext-diff","--diff-filter=d","-U0",base,"--","src","web/src").split("\n")) {
       if (line.startsWith("+++ b/")) changes.set(current = line.slice(6), []);
       const hunk = line.match(/^@@ .*?\+(\d+)(?:,(\d+))? @@/);
       if (hunk) changes.get(current).push([Number(hunk[1]), Number(hunk[2] ?? 1)]);
