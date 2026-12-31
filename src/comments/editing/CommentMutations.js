@@ -44,7 +44,7 @@ var __MN_COMMENT_MUTATIONS__ = (function () {
 
   function getNoteOrThrow(noteId) {
     const note = __MN_COMMENT_DATA__.getWrappedNoteById(noteId);
-    if (!note) throw new Error("没有找到这张卡片，请刷新后再试");
+    if (!note) throw new Error("找不到卡片，请刷新后重试");
     return note;
   }
 
@@ -1406,7 +1406,7 @@ var __MN_COMMENT_MUTATIONS__ = (function () {
         completed.push([from, to]);
       } else if (matches(actual, prior)) {
         order.splice(from, 0, order.splice(to, 1)[0]);
-        throw failure || new Error("未能确认评论移动，宿主未执行排序");
+        throw failure || new Error("MarginNote 未执行排序，无法确认评论是否已移动");
       } else {
         throw new Error("评论顺序出现意外变化，请刷新检查或撤销");
       }
@@ -1853,7 +1853,7 @@ var __MN_COMMENT_MUTATIONS__ = (function () {
               expected.splice(index, 1);
               const actual = read();
               if (actual.length !== expected.length || expected.some((key, i) => actual[i] !== key)) {
-                throw failure || new Error("宿主未确认删除结果");
+                throw failure || new Error("MarginNote 尚未确认删除结果");
               }
               if (group === source) removedSource++;
               else removedReverse++;
@@ -1906,7 +1906,7 @@ var __MN_COMMENT_MUTATIONS__ = (function () {
     const item = comments[attempt.index];
     if (comments.length < attempt.index + 1 || !item || String(item.text || "") !== attempt.text || String(item.type || "") !== "TextNote" ||
         !!item.markdown !== (attempt.markdown === true)) {
-      throw new Error("新增评论未通过回读校验，请检查目标卡片后再操作");
+      throw new Error("无法确认新评论是否已保存，请先检查目标卡片");
     }
     if (refresh !== false) {
       refreshNote(fresh);
@@ -1974,7 +1974,7 @@ var __MN_COMMENT_MUTATIONS__ = (function () {
 
     const links = Array.isArray(serialized.markdownLinks) ? serialized.markdownLinks : [];
     const targetLink = links[parsedLinkIndex];
-    if (!targetLink) throw new Error("没有找到这个行内链接，请刷新后再试");
+    if (!targetLink) throw new Error("找不到行内链接，请刷新后重试");
 
     const nextDisplayText = String(displayText || "").trim();
     const nextUrl = String(url || "").trim();
@@ -2157,7 +2157,7 @@ var __MN_COMMENT_MUTATIONS__ = (function () {
       if (guard) error.code = "COMMENT_CHANGED";
       throw error;
     }
-    if (imageOnly && selected.commentIndices.length + Number(selected.excerptSelected) !== 1) throw new Error("复制图片时只能选择 1 项图片内容");
+    if (imageOnly && selected.commentIndices.length + Number(selected.excerptSelected) !== 1) throw new Error("每次只能复制 1 张图片");
     const rows = data.getSelectedCommentRows(note, raw, selected.commentIndices);
     let excerpt = null, excerptMedia = null;
     if (selected.excerptSelected) {
@@ -2274,7 +2274,7 @@ var __MN_COMMENT_MUTATIONS__ = (function () {
     try { removeSingleComment(note, index); } catch (error) { failure = error; }
     const after = note.comments;
     if (after.length !== expected.length || expected.some((key, i) => reorderRowKey(after[i]) !== key)) {
-      throw failure || new Error("宿主未确认反向链接的删除结果");
+      throw failure || new Error("MarginNote 尚未确认是否已删除反向链接");
     }
   }
 
@@ -2296,7 +2296,7 @@ var __MN_COMMENT_MUTATIONS__ = (function () {
         const oldLink = original.type === "TextNote" && !original.rtf && data.extractPureMarginNoteLink(original.text);
         if (!oldLink || (expectedSelection !== undefined && expectedSelection !==
           __MN_COMMENT_MODULE_RULES__.structureSignature(data.getSelectedCommentRows(note, rows, [i])))) {
-          throw changedLinkPlan("这条链接评论已变化，请刷新后重试");
+          throw changedLinkPlan("链接评论已更改，请刷新后重试");
         }
         if (oldLink.noteId === nextLink.noteId) throw new Error("链接未修改");
         const next = nextLink.noteId === sourceId ? note : data.getWrappedNoteById(nextLink.noteId);
@@ -2433,7 +2433,7 @@ var __MN_COMMENT_MUTATIONS__ = (function () {
           const removed = countVerifiedSuffixRemovals(card.keys, rows.map(reorderRowKey), keep);
           if (removed === null) throw new Error("保留内容或评论顺序未通过回读校验");
           stats.removedComments += removed;
-          if (removed !== indices.length) throw writeError || new Error(`只核实删除 ${removed}/${indices.length} 条评论`);
+          if (removed !== indices.length) throw writeError || new Error(`共 ${indices.length} 条评论，已确认删除 ${removed} 条`);
           stats.changed++;
           if (card.excerpt) stats.excerptCleared++;
           else stats.keptFirst++;

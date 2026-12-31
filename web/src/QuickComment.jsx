@@ -217,7 +217,7 @@ export default function QuickComment() {
   }
   function finish(result, expected) {
     if (!alive.current || closing.current || confirmed.current) return;
-    if (result?.submission?.status !== 'saved' || result.submission.submissionId !== expected.submissionId || result.submission.text !== expected.text || (result.submission.markdown === true) !== expected.markdown || result.submission.receipt?.persisted !== true || result.submission.receipt.noteId !== current.current?.noteId || (result.submission.receipt.markdown === true) !== expected.markdown) throw new Error('保存回执未通过校验');
+    if (result?.submission?.status !== 'saved' || result.submission.submissionId !== expected.submissionId || result.submission.text !== expected.text || (result.submission.markdown === true) !== expected.markdown || result.submission.receipt?.persisted !== true || result.submission.receipt.noteId !== current.current?.noteId || (result.submission.receipt.markdown === true) !== expected.markdown) throw new Error('无法确认评论是否已保存');
     confirmed.current = true;
     clearTimeout(waitTimer.current);
     locked.current = true; setError('');
@@ -254,11 +254,11 @@ export default function QuickComment() {
   }
   function accept(result, expected) {
     if (!alive.current || confirmed.current || closing.current || submission.current?.submissionId !== expected.submissionId) return;
-    if (result?.sessionId !== current.current?.sessionId || result.noteId !== current.current?.noteId) throw new Error('输入会话回执不匹配');
+    if (result?.sessionId !== current.current?.sessionId || result.noteId !== current.current?.noteId) throw new Error('返回的保存信息与当前输入窗口不符');
     if (!result.submission) {
       locked.current = true; setPhase('uncertain'); setError('原提交尚未收到，可以重试同次提交；正文将保持原样'); return;
     }
-    if (result.submission.submissionId !== expected.submissionId || result.submission.text !== expected.text || (result.submission.markdown === true) !== expected.markdown) throw new Error('提交回执与原正文或评论类型不匹配，请核对原提交');
+    if (result.submission.submissionId !== expected.submissionId || result.submission.text !== expected.text || (result.submission.markdown === true) !== expected.markdown) throw new Error('返回的正文或评论类型与提交时不同，请核对原提交');
     if (result.submission.status === 'saved') { finish(result, expected); return; }
     if (result.submission.status === 'failed') {
       locked.current = false; setPhase('editing');
@@ -278,7 +278,7 @@ export default function QuickComment() {
     locked.current = true; livePhase.current = 'saving'; setPhase('saving'); setError('');
     clearTimeout(waitTimer.current);
     waitTimer.current = setTimeout(() => {
-      if (alive.current && !closing.current && !confirmed.current && generation === deliveryGeneration.current) { setPhase('uncertain'); setError('保存回执尚未返回，请核对保存结果'); }
+      if (alive.current && !closing.current && !confirmed.current && generation === deliveryGeneration.current) { setPhase('uncertain'); setError('尚未收到保存结果，请先核对目标卡片上的评论'); }
     }, 5000);
     try {
       accept(await MNBridge.send('appendQuickComment', { sessionId: current.current.sessionId, ...expected }), expected);
@@ -378,7 +378,7 @@ export default function QuickComment() {
           const parts = splitQuickErrorCode(error);
           return <div className="quick-error" role="alert"><span className="quick-error-copy"><span>{parts.text}</span>{parts.code ? <code className="quick-error-code">（{parts.code}）</code> : null}</span><span className="quick-error-actions">{phase === 'load-error' && <button type="button" onClick={() => { setPhase('loading'); setError(''); panel.current?.querySelector('.quick-close:not(:disabled)')?.focus({ preventScroll: true }); loadState(); }}>重新读取</button>}{phase === 'uncertain' && <><button onClick={check}>核对保存</button><button onClick={() => deliver(submission.current)}>重试同次提交</button></>}{phase === 'save-close-error' && <button onClick={() => close(true)}>关闭</button>}</span></div>;
         })()}
-        <footer><span className="quick-hint">{markdown ? <b className="quick-mode-pill">Markdown</b> : null}回车提交<span> · Shift＋回车换行</span></span><div className="quick-actions">
+        <footer><span className="quick-hint">{markdown ? <b className="quick-mode-pill">Markdown</b> : null}按回车提交<span> · Shift＋回车换行</span></span><div className="quick-actions">
           {state?.supportsHandwriting && <button type="button" className="quick-icon" aria-label={state.handwritingViaCard ? "在卡片编辑器中新建手写" : "新增手写评论"} title={state.handwritingViaCard ? "在卡片编辑器中新建手写" : "新增手写评论"} disabled={locked.current} onClick={openHandwriting}><ActionIcon name="edit" size={22} /></button>}
           <button className="quick-icon quick-markdown" role="switch" aria-label="Markdown 评论" aria-checked={markdown} title={markdown ? 'Markdown 已开启：保存为 Markdown 评论' : 'Markdown 已关闭：保存为普通文本评论'} disabled={!state || locked.current}
             onClick={() => {

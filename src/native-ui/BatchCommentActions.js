@@ -761,7 +761,7 @@ var __MN_BATCH_COMMENT_ACTIONS__ = (function () {
       `无评论：${stats.noCommentCards} 张，不变。`,
       `预计删除 ${stats.removableComments} 条评论。`,
       "",
-      "这个操作不会清理目标卡片中的反向链接。",
+      "目标卡片中的反向链接会保留。",
     ].join("\n");
     return MNUtil.confirm("确认清空所有评论？", message, ["取消", "确认清空"]);
   }

@@ -546,7 +546,7 @@ function App() {
   const runCommand = async (command, payload, options = {}) => {
     const { message = "已完成", keepSelection = false, selectionAfter = null, refreshOnError = false, expectedNoteId = "", validateResult = null } = options;
     if (commandInFlightRef.current) {
-      const error = new Error("正在处理上一项操作，请稍候");
+      const error = new Error("上一项操作还没完成，请稍候");
       error.code = "MNCM_WEB_BUSY";
       notifyStatus(error.message);
       throw error;
@@ -927,7 +927,7 @@ function App() {
         validateResult(result) {
           if (result?.persisted !== true || !result.moduleSettings) throw new Error("模块配置未确认保存，设置草稿已保留");
           saved = validateSettings(result.moduleSettings);
-          if (saved.revision !== expectedRevision + 1 || JSON.stringify(saved) !== JSON.stringify({ ...validateSettings(settings), revision: expectedRevision + 1 })) throw new Error("模块配置保存回执不一致，请刷新后核对");
+          if (saved.revision !== expectedRevision + 1 || JSON.stringify(saved) !== JSON.stringify({ ...validateSettings(settings), revision: expectedRevision + 1 })) throw new Error("返回的模块设置与提交的内容不同，请刷新后核对");
         },
       });
     } catch (error) {
@@ -1109,7 +1109,7 @@ function App() {
   const moveSingleComment = async (commentIndex, direction, toEdge = false) => {
     const position = getCommentPosition(commentIndex);
     if (position < 0) {
-      notifyStatus("这条评论已不存在，请刷新后再试");
+      notifyStatus("找不到评论，请刷新后重试");
       return;
     }
 
@@ -1640,7 +1640,7 @@ function App() {
           ? (forceMergeToExcerpt
             ? "当前仅选中图片摘录与 1 条文本评论，将先转换图片摘录并把结果设为新的文本摘录。"
             : "已选中的图片摘录会跳过；所选文本评论可继续合并，图片摘录只会在选择“合并到摘录”时转为普通合并摘录评论。")
-          : "原生文本摘录已包含在当前选区中；你也可以改为把结果写回文本摘录。")
+          : "已选中原生文本摘录，也可以将合并结果写回该摘录。")
         : "所选文本会合并成一条新的 Markdown 评论，原评论会被移除。"}${mergeDefaultLoadError ? `\n\n默认合并设置读取失败：${mergeDefaultLoadError}。本次先按未启用处理；手动切换后会重新核对保存结果。` : ""}`,
       inputLabel: "合并后的内容",
       inputValue: text,
@@ -1763,7 +1763,7 @@ function App() {
     setDialog({
       kind: "editCommentText",
       title: `编辑评论 #${index}`,
-      body: "修改这条评论的文本内容；可切换 Markdown 解析或升级为自定义富文本样式。",
+      body: "编辑评论时，可以切换 Markdown 解析，也可以改用自定义富文本样式。",
       inputLabel: "评论内容",
       inputValue: commentText(current),
       checkboxLabel: current?.originalType === "LinkNote" ? undefined : "按 Markdown 格式解析",
@@ -1799,7 +1799,7 @@ function App() {
     setDialog({
       kind: "editCommentText",
       title: `编辑评论 #${index}`,
-      body: "修改这条评论的文本内容；可切换 Markdown 解析或升级为自定义富文本样式。",
+      body: "编辑评论时，可以切换 Markdown 解析，也可以改用自定义富文本样式。",
       inputLabel: "评论内容",
       inputValue: commentText(comment),
       checkboxLabel: comment?.originalType === "LinkNote" ? undefined : "按 Markdown 格式解析",
@@ -1832,7 +1832,7 @@ function App() {
     setDialog({
       kind: "editMarkdownLink",
       title: `编辑 #${comment.index} 的行内链接`,
-      body: "只替换这一个 Markdown 行内链接，评论里的其他内容保持不变。",
+      body: "仅替换选中的 Markdown 行内链接，评论中的其他内容不变。",
       commentIndex: comment.index,
       linkIndex,
       displayText: link.displayText || "",
@@ -1953,7 +1953,7 @@ function App() {
 
   const copySelectedImage = async () => {
     if (!hasOneSelection) {
-      notifyStatus("复制图片时只能选择 1 项图片内容");
+      notifyStatus("每次只能复制 1 张图片");
       return;
     }
     if (!selectedCanCopyImage) {
@@ -2066,7 +2066,7 @@ function App() {
 
   const rangeHint = rangePicking
     ? (rangeAnchor === null
-      ? "先点范围的第一项内容"
+      ? "请点选范围的起点"
       : (rangeAnchor === 0 && excerptPresent ? "起点为原生摘录，再点范围终点" : "已选择范围起点，再点范围终点"))
     : "";
   const selectionModeTitle = rangePicking
@@ -2690,7 +2690,7 @@ function App() {
                       || Boolean(snapshot.richText?.clipboard && !comment.capabilities?.isMedia && comment.type !== "linkComment" && comment.type !== "summaryComment")) ? (
                       <span className="rich-comment-actions">
                         {comment.capabilities?.isHtml && !comment.capabilities?.isHtmlMarkup && <>
-                          <Button className={`quick-action-btn rich-copy-format ${isRichClipboardSource(snapshot, comment) ? "is-format-source" : ""}`} aria-label={`复制评论 #${comment.index} 的格式`} title={!comment.richFormat?.supported?comment.richFormat?.reason:isRichClipboardSource(snapshot, comment)?'已复制这条评论的格式':'复制格式，可粘贴到其他评论或卡片'} disabled={loading||!comment.richFormat?.supported} onClick={event=>{event.stopPropagation();copyRichFormat(comment);}}><RichActionIcon name="copy"/></Button>
+                          <Button className={`quick-action-btn rich-copy-format ${isRichClipboardSource(snapshot, comment) ? "is-format-source" : ""}`} aria-label={`复制评论 #${comment.index} 的格式`} title={!comment.richFormat?.supported?comment.richFormat?.reason:isRichClipboardSource(snapshot, comment)?'已复制评论格式':'复制格式，可粘贴到其他评论或卡片'} disabled={loading||!comment.richFormat?.supported} onClick={event=>{event.stopPropagation();copyRichFormat(comment);}}><RichActionIcon name="copy"/></Button>
                           <Button className="quick-action-btn rich-edit-comment" aria-label={`编辑${meta.label}评论 #${comment.index}`} title={comment.richEditing?.supported?'编辑正文与格式':comment.richEditing?.reason||'当前评论暂不支持编辑'} disabled={loading||!comment.richEditing?.supported} onClick={event=>{event.stopPropagation();openRichEditor(comment,event.currentTarget);}}><ActionIcon name="edit"/></Button>
                         </>}
                         {snapshot.richText?.clipboard && !comment.capabilities?.isMedia && comment.type !== "linkComment" && comment.type !== "summaryComment" && <Button className="quick-action-btn rich-paste-format" aria-label={`粘贴格式到评论 #${comment.index}`} title={comment.richEditing?.supported?(comment.capabilities?.isHtml?'粘贴已复制的格式':'粘贴已复制的格式，并转为富文本'):comment.richEditing?.reason||'当前评论暂不支持此操作'} disabled={loading||!comment.richEditing?.supported} onClick={event=>{event.stopPropagation();openRichPaste(comment,event.currentTarget);}}><RichActionIcon name="paste"/></Button>}
@@ -3394,7 +3394,7 @@ function BatchCommentEditor({ state, active = true, onClose, onStatus }) {
   const saveRecording = async () => {
     const trimmed = name.trim();
     if (batchOperationRef.current || busy) return report("请等待当前批量操作完成后再保存工作流", "error");
-    if (!trimmed || steps.length === 0) return report("请先录制至少一个动作并填写名称", "error");
+    if (!trimmed || steps.length === 0) return report("请至少录制一个动作，并填写工作流名称", "error");
 
     if (recordingSaveRef.current) return;
     recordingSaveRef.current = true;
@@ -3915,7 +3915,7 @@ function ActionButtonSettingsDialog({
                 {!singleCardEnabled ? (
                   <div className="dynamic-button-master-off-banner" aria-hidden="true">
                     <span className="dynamic-button-master-off-badge">已暂停显示</span>
-                    <span>单卡总开关已关闭；你仍可在下方预先调整各按钮的开关、顺位与动作。</span>
+                    <span>单卡总开关已关闭。仍可在下方设置各按钮的开关、顺序和动作。</span>
                   </div>
                 ) : null}
 
@@ -4098,7 +4098,7 @@ function ActionButtonSettingsDialog({
               />
               <span>
                 <strong>显示图片摘录文本</strong>
-                <small>默认关闭。开启后，在图片摘录下方显示其文本内容；关闭只隐藏显示，原文仍会保留。</small>
+                <small>默认关闭。开启后，图片摘录下方会显示原文。关闭后仅隐藏原文，不会删除。</small>
               </span>
             </label>
 
@@ -4444,8 +4444,8 @@ function WorkflowManagerDialog({ initialCatalog, initialWorkflows, initialTempla
       return;
     }
     if (!stepsToSave.some((step) => step && step.kind !== "select" && step.actionId)) {
-      onStatus?.("请至少选择一个执行动作；评论筛选条件不能单独运行");
-      setWorkflowFeedback({ kind: "error", message: "请至少选择一个执行动作；评论筛选条件不能单独运行" });
+      onStatus?.("请至少选择一个动作。评论筛选条件不能单独运行");
+      setWorkflowFeedback({ kind: "error", message: "请至少选择一个动作。评论筛选条件不能单独运行" });
       return;
     }
     const invalidSelector = stepsToSave.map(invalidSelectorMessage).find(Boolean);
@@ -4850,7 +4850,7 @@ function WorkflowManagerDialog({ initialCatalog, initialWorkflows, initialTempla
             <div className="workflow-add-step">
               {catalog.some((item) => item.input === "selection") || draft.steps?.some((step) => step.kind === "select") ? <details className="workflow-filter-builder">
                 <summary>只处理部分评论</summary>
-                <p>添加评论筛选后，支持筛选的后续动作会只处理匹配的评论。整张卡片操作不受筛选限制。</p>
+                <p>添加筛选条件后，后续支持筛选的动作仅处理符合条件的评论。整卡操作不受影响。</p>
               <Button data-workflow-add-selector className="secondary" disabled={busy} onClick={() => {
                 pendingStepFocusRef.current = (draft.steps || []).length;
                 setDraft((current) => ({ ...current, steps: [...(current.steps || []), { kind: "select", selector: { subject: "comments", types: [], includeExcerpt: false, order: "forward" } }] }));
@@ -5085,7 +5085,7 @@ function InvalidLinkCleanupDialog({ state, loading, onChoose, onConfirm, returnF
               role="status"
               aria-live="polite"
             >
-              正在扫描“{modeLabel}”…关闭弹窗不会取消已发出的只读扫描，但迟到结果不会再写入界面。
+              正在扫描“{modeLabel}”…关闭窗口后，只读扫描会继续，扫描结果不会再显示。
             </p>
             <div className="dialog-actions">
               <Button data-invalid-link-focus="previewing" className="secondary" onClick={requestClose}>关闭</Button>
@@ -5159,7 +5159,7 @@ function MarkdownLinkList({ comment, links, loading, pressingKey, onLocateStart,
               <Button
                 className={pressingKey === pressKey ? "quick-action-btn locate-action pressing" : "quick-action-btn locate-action"}
                 disabled={loading || !noteId}
-                title={noteId ? "点按定位这条行内链接的卡片，按住在浮窗定位" : "非 MarginNote 卡片链接不能定位"}
+                title={noteId ? "点按跳转到行内链接指向的卡片，长按在浮窗中定位" : "非 MarginNote 卡片链接不能定位"}
                 aria-label={`定位行内链接：${link.displayText || link.url}`}
                 onPointerDown={(event) => onLocateStart(event, comment, link, linkIndex)}
                 onPointerMove={(event) => { if (pressingKey === pressKey && isPointerOutsideTarget(event)) onLocateCancel(event, comment, link, linkIndex); }}

@@ -78,7 +78,7 @@ export default function AddonUpdate() {
       <label className="dialog-check">
         <input type="checkbox" checked={state?.autoCheck !== false} disabled={!state || busy}
           onChange={event => run("setAddonUpdateAutoCheck", { autoCheck: event.target.checked })} />
-        <span><strong>启动时自动检查更新</strong><small>检查失败时保留正常编辑，仅在发现新版本时提醒；安装由手动操作触发。</small></span>
+        <span><strong>启动时自动检查更新</strong><small>发现新版本时会提醒你，是否安装由你决定。检查失败不影响编辑。</small></span>
       </label>
       <div className="addon-update-actions">
         <button type="button" className="secondary" title={checkLabel} aria-label={checkLabel} disabled={(!state && !error) || busy || !!state?.installedVersion} onClick={() => run(state ? "checkAddonUpdate" : "getAddonUpdateState")}>

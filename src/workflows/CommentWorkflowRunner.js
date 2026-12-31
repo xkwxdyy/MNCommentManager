@@ -399,8 +399,8 @@ var __MN_COMMENT_WORKFLOW_RUNNER__ = (function () {
         const step = workflow.steps[index];
         try {
           if (!isLiveContext(context)) throw new Error(context.mode === "single"
-            ? "单卡上下文已关闭或发生变化，请重新打开菜单"
-            : "多卡上下文已关闭或发生变化，请重新选择卡片");
+            ? "当前卡片已关闭或状态已变，请重新打开菜单"
+            : "多卡选择已失效，请重新选择卡片");
           if (index === start) {
             for (const plan of context.confirmedPlans || []) {
               if (index <= plan.last && action.id !== plan.id) plan.read({ expectedSignature: plan.preview.signature });

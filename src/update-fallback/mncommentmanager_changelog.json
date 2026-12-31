@@ -9,8 +9,8 @@
       "date": "2026-11-29",
       "items": [
         {
-          "zh": "修复长卡片标题挤出顶栏按钮的问题。窄面板会在需要时换行，设置和关闭按钮仍可使用。",
-          "en": "Fixed long card titles pushing top bar buttons off-screen. The toolbar wraps in narrow panels, keeping Settings and Close accessible."
+          "zh": "卡片标题很长时，窄面板的顶栏按钮会换行，仍能点到“设置”和“关闭”。",
+          "en": "In narrow panels, the toolbar wraps so Settings and Close stay visible even with long card titles."
         }
       ]
     },
@@ -20,12 +20,12 @@
       "date": "2026-11-27",
       "items": [
         {
-          "zh": "「添加评论」可打开当前卡片的手写入口，并保留文字草稿。",
-          "en": "Open the current card’s handwriting editor from Add Comment while keeping the text draft."
+          "zh": "从“添加评论”切换到当前卡片的手写编辑器时，文字草稿会保留。",
+          "en": "Open the current card’s handwriting editor from Add Comment without losing your text draft."
         },
         {
-          "zh": "移动端输入工具集中到顶栏。拖动短横条移动面板，拖动右下角调高，回车键换行。",
-          "en": "Use the fixed toolbar on mobile, drag the handle to move the panel, drag the bottom corner to resize it, and use Return to insert a line break."
+          "zh": "在 iPhone 和 iPad 上，输入工具移到了固定顶栏。拖动短横条可移动面板，上下拖动右下角可调整高度。按回车换行。",
+          "en": "On iPhone and iPad, input tools are now in the fixed toolbar. Drag the handle to move the panel. Drag the lower-right corner up or down to adjust its height. Press Return for a new line."
         }
       ]
     },
@@ -35,12 +35,12 @@
       "date": "2026-11-26",
       "items": [
         {
-          "zh": "修复单卡和多卡跟随入口在布局失败时残留按钮或标签的问题。",
-          "en": "Remove floating buttons and selection labels when their layout setup fails."
+          "zh": "选中一张或多张卡片时，如果浮动按钮无法正常排列，屏幕上不再残留按钮或选中标签。",
+          "en": "When you select one or more cards, a layout failure no longer leaves floating buttons or selection labels on screen."
         },
         {
-          "zh": "修复原生卡片菜单在挂载异常后残留双击或长按手势的问题。",
-          "en": "Clean up double-tap and long-press recognizers if attachment fails in the native card menu."
+          "zh": "卡片菜单未能添加插件入口时，双击或长按不再误触发插件操作。",
+          "en": "If the plugin can’t add its controls to the card menu, double taps and long presses there no longer trigger plugin actions."
         }
       ]
     },

@@ -262,7 +262,7 @@ workflows.set(workflow.id, workflow);
   };
   const outdated = await runner.run(pendingBatch, cleanupWorkflow, { token: "stable" });
   assert.strictEqual(outdated.completed, false);
-  assert.match(outdated.failedStep.error, /上下文已关闭或发生变化/);
+  assert.match(outdated.failedStep.error, /多卡选择已失效，请重新选择卡片/);
   assert.strictEqual(cleanupCalls.length, 1);
   await assert.rejects(() => runner.run(cleanupAddon, {
     name: '只有筛选', scope: 'both', steps: [{ kind: 'select', selector: {} }],

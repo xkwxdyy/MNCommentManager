@@ -205,7 +205,7 @@ function createDeferred() {
     const harness = makeSaveHarness({ name: "   ", send: async () => { calls += 1; } });
     await harness.saveRecording();
     assert.strictEqual(calls, 0);
-    assert.deepStrictEqual(harness.events, [["report", "请先录制至少一个动作并填写名称"]]);
+    assert.deepStrictEqual(harness.events, [["report", "请至少录制一个动作，并填写工作流名称"]]);
   }
 
   {

@@ -169,7 +169,7 @@ assert.notStrictEqual(listStart, -1, "MarkdownLinkList must exist");
 assert.notStrictEqual(listEnd, -1, "MarkdownLinkList source boundary must exist");
 const listSource = source.slice(listStart, listEnd);
 
-const locateMarker = 'title={noteId ? "点按定位这条行内链接的卡片，按住在浮窗定位" : "非 MarginNote 卡片链接不能定位"}';
+const locateMarker = 'title={noteId ? "点按跳转到行内链接指向的卡片，长按在浮窗中定位" : "非 MarginNote 卡片链接不能定位"}';
 const editMarker = 'title="编辑这条行内链接"';
 const locateTitleStart = listSource.indexOf(locateMarker);
 const editTitleStart = listSource.indexOf(editMarker, locateTitleStart);

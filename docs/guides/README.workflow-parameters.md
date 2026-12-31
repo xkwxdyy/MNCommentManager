@@ -1,6 +1,6 @@
 # 工作流动作参数
 
-2026-09-22：动作可选提供 `parameterSchema` 数组。Native Registry 是定义与验证的真源；`getActionCatalog` 给 WebView 的是独立 JSON 副本。当前合并评论动作已接入，其他没有 schema 的扩展保留原有 options。
+从 2026-09-22 起，动作可以用 `parameterSchema` 数组声明参数。原生动作注册表定义并校验参数，WebView 通过 `getActionCatalog` 获取独立的 JSON 副本。合并评论动作已使用这套配置。
 
 ```js
 registerAction({
@@ -19,12 +19,12 @@ registerAction({
 }, "example.patch");
 ```
 
-- 参数最多 24 项；key 为字母开头的字母、数字、下划线，禁止重复及原型相关名称。
-- 支持 string、boolean、number、enum。类型、默认值、数值边界、字符串长度、枚举成员均校验；不隐式转换字符串数字/布尔值，不支持脚本型参数。
+- 每个动作最多声明 24 个参数。`key` 必须以字母开头，只能包含字母、数字和下划线。不能重名或使用原型相关名称。
+- 支持 `string`、`boolean`、`number` 和 `enum`。注册表会检查类型、默认值、数值范围、字符串长度和枚举成员。字符串不会自动转成数字或布尔值。参数不能包含可执行脚本。
 - 字符串 `escapedNewlines: true` 沿用原合并表单的 `\n` 换行输入。
 - `required` 表示缺省且无 default 时拒绝执行。可选值可清除或恢复默认；默认值在 Native 执行校验时应用。
-- schema 存在时拒绝未知参数。schema 缺省时保留旧扩展的 JSON options；不是把未知参数静默丢弃。
-- 保存、预览和执行都校验；执行先校验全部步骤，再进入确认及撤销分组。确认期间对原始 options 的改动不影响已捕获参数。
-- WebView 只维护草稿，仍通过现有 bridge 保存，未新增浏览器业务存储。
+- 声明了 `parameterSchema` 的动作会拒绝未知参数。未声明的旧扩展仍保留原有 JSON `options`。
+- 保存、预览和执行时都会校验参数。执行时，所有步骤通过校验后才会请求确认并分组撤销。确认期间修改原始 `options` 不会改变本次执行的参数。
+- WebView 只保留草稿，通过 bridge 将配置交给插件保存。
 
 验证：`node scripts/test-workflow-parameters.js`、`node_modules/.bin/vitest run web/src/components/WorkflowParameters.test.jsx`。VM/DOM 测试和构建不替代 MarginNote 设备验收。

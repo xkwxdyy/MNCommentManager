@@ -91,7 +91,7 @@ var __MN_NATIVE_QUICK_COMMENT_MNCommentManagerAddon = (function () {
       if (!active(controller, s) || s.operation !== operation || !operation.ended || operation.finished) return;
       operation.finished = true;
       try {
-        if (s.input.isFirstResponder()) throw new Error("输入尚未结束，正文已保留，请完成组词后重试");
+        if (s.input.isFirstResponder()) throw new Error("正文已保留。请先完成输入法选词，再重试");
         operation.action(s);
       } catch (error) { editingFailed(controller, s, error); }
       finally { if (s.operation === operation) s.operation = null; }
@@ -116,7 +116,7 @@ var __MN_NATIVE_QUICK_COMMENT_MNCommentManagerAddon = (function () {
         const resigned = s.input.resignFirstResponder();
         if (resigned === false || resigned === 0) {
           s.suppressKeyboardHide = false;
-          throw new Error("输入尚未结束，正文已保留，请完成组词后重试");
+          throw new Error("正文已保留。请先完成输入法选词，再重试");
         }
       }
       refresh(controller);
@@ -153,7 +153,7 @@ var __MN_NATIVE_QUICK_COMMENT_MNCommentManagerAddon = (function () {
         return;
       }
       s.pending = false;
-      s.error.text = s.uncertain ? "保存结果待核对：" + (attempt.error || "请点击核对按钮") : attempt && attempt.error || "评论未保存，请重试";
+      s.error.text = s.uncertain ? "保存结果待核对：" + (attempt.error || "请点按“核对”") : attempt && attempt.error || "评论未保存，请重试";
       refresh(controller); layout(controller); focus(controller);
     });
   }
@@ -344,7 +344,7 @@ var __MN_NATIVE_QUICK_COMMENT_MNCommentManagerAddon = (function () {
     s.panel.addSubview(s.header);
     const moveGesture = new UIPanGestureRecognizer(controller, "mncmNativeMove:");
     moveGesture.maximumNumberOfTouches = 1; s.header.addGestureRecognizer(moveGesture);
-    s.grabber = button(controller, s.panel, "", "拖动移动输入框", null);
+    s.grabber = button(controller, s.panel, "", "拖动以移动输入框", null);
     s.grabberLine = new UIView({ x: 27, y: 9, width: 34, height: 5 });
     s.grabberLine.backgroundColor = color(muted, 0.45); s.grabberLine.layer.cornerRadius = 2.5; s.grabberLine.userInteractionEnabled = false;
     s.grabber.addSubview(s.grabberLine);
@@ -366,7 +366,7 @@ var __MN_NATIVE_QUICK_COMMENT_MNCommentManagerAddon = (function () {
     s.input.text = current.submission && current.submission.status !== "failed" ? current.submission.text : current.draft;
     s.input.accessibilityLabel = "评论内容"; s.input.delegate = controller;
     s.body.addSubview(s.input);
-    s.placeholder = label(s.body, "输入评论内容", 18, muted); s.placeholder.userInteractionEnabled = false;
+    s.placeholder = label(s.body, "回车换行，点按顶栏添加评论", 18, muted); s.placeholder.userInteractionEnabled = false;
     s.error = label(s.body, "", 12, dark ? "#ffb4ae" : "#b03e38"); s.error.numberOfLines = 0;
     if (current.supportsHandwriting) {
       s.handwriting = button(controller, s.panel, "✎", current.handwritingViaCard ? "在卡片编辑器中新建手写" : "新增手写评论", "mncmNativeHandwriting");
@@ -384,7 +384,7 @@ var __MN_NATIVE_QUICK_COMMENT_MNCommentManagerAddon = (function () {
     s.submit.backgroundColor = UIColor.clearColor();
     if (current.submission) {
       s.uncertain = current.submission.status !== "failed";
-      s.error.text = current.submission.error || "保存结果待核对，请点击核对按钮";
+      s.error.text = current.submission.error || "保存结果待核对，请点按“核对”";
     }
     s.ready = true;
     refresh(controller); layout(controller);

@@ -267,7 +267,7 @@ for (const operation of ["save", "remove", "reorder"]) {
     remove: () => store.remove(saved.id),
     reorder: () => store.reorder("single", ids.slice().reverse(), ids),
   };
-  assert.throws(mutate[operation], /回读校验/);
+  assert.throws(mutate[operation], { save: /工作流文件未通过回读校验/, remove: /无法确认工作流是否已删除/, reorder: /无法确认菜单顺序是否已保存/ }[operation]);
 }
 MockData.prototype.writeToFileAtomically = originalWrite;
 

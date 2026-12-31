@@ -335,7 +335,7 @@ var __MN_COMMENT_WORKFLOW_STORE__ = (function () {
     writeDocument(document.workflows);
     // Verify the actual file instead of trusting the write boolean or echoing the draft.
     try {
-      verifyStoredWorkflows(document.workflows, "工作流回读内容与保存请求不一致");
+      verifyStoredWorkflows(document.workflows, "重新读取的工作流与提交的内容不同");
     } catch (cause) {
       const error = new Error("保存结果未确认：工作流文件未通过回读校验，请核对保存状态；当前草稿已保留");
       error.code = "WORKFLOW_SAVE_UNCONFIRMED";
@@ -370,7 +370,7 @@ var __MN_COMMENT_WORKFLOW_STORE__ = (function () {
     const next = document.workflows.filter((item) => item.id !== normalizedId);
     if (next.length === document.workflows.length) return false;
     writeDocument(next);
-    verifyStoredWorkflows(next, "工作流删除结果未通过回读校验");
+    verifyStoredWorkflows(next, "无法确认工作流是否已删除");
     return true;
   }
 
@@ -401,7 +401,7 @@ var __MN_COMMENT_WORKFLOW_STORE__ = (function () {
     if (JSON.stringify(currentIds) !== JSON.stringify(expectedIds)) throw new Error("菜单顺序已变化，请重新打开管理器后排序");
     document.workflows.forEach((item) => { item.menu[mode].order = order.get(item.id); });
     writeDocument(document.workflows);
-    return sortForMenu(verifyStoredWorkflows(document.workflows, "菜单排序结果未通过回读校验").workflows);
+    return sortForMenu(verifyStoredWorkflows(document.workflows, "无法确认菜单顺序是否已保存").workflows);
   }
 
   function recordUsage(id) {

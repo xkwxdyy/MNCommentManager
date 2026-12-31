@@ -42,7 +42,7 @@
     const result = checked(await mn.api(note + "/annotation-editor", {
       method: "POST", body: { expectedRevision: before.revision, confirm: true },
     }), "无法打开原生手写编辑器");
-    if (result.editorOpened !== true || result.noteid !== noteId) throw new Error("未收到目标卡片的手写编辑器回执");
+    if (result.editorOpened !== true || result.noteid !== noteId) throw new Error("无法确认目标卡片的手写编辑器是否已打开");
     const receipt = await notify("quickHandwritingOpened");
     if (!receipt?.accepted) throw new Error("手写会话已失效，请检查当前卡片");
     opened = true;

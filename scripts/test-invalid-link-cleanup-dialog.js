@@ -419,7 +419,7 @@ function makeContext(send) {
   assert.ok(dialog.includes('aria-busy={busy ? "true" : undefined}'));
   assert.ok(dialog.includes('role="alert"'));
   assert.ok(dialog.includes("重试扫描"));
-  assert.ok(dialog.includes("迟到结果不会再写入界面"));
+  assert.ok(dialog.includes("只读扫描会继续，扫描结果不会再显示"));
   assert.ok(dialog.includes("这些链接不会被清理"));
   assert.ok(dialog.includes("summary.removable <= 0"));
   assert.ok(dialog.includes("!preview?.signature"), "the dangerous action must remain disabled without a preview signature");
