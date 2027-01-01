@@ -2664,6 +2664,40 @@ var __MN_COMMENT_MUTATIONS__ = (function () {
     return stats;
   }
 
+  function notifyConversionFailure(stats, options) {
+    const hud = `转为非摘录版失败 ${stats.failed} 张，已完成 ${stats.changed}/${stats.total} 张`;
+    let settled = false;
+    function fallback() {
+      if (settled) return;
+      settled = true;
+      MNUtil.showHUD(hud);
+    }
+    // Only the native batch menu opts in. Never wait inside the undo group.
+    if (!options || options.notifyBatchFailure !== true) return fallback();
+    try {
+      const controller = typeof notificationUtils !== "undefined" && notificationUtils.notifyController;
+      if (typeof MNNotification === "undefined" || !notificationUtils.config || !controller ||
+        !controller.webviewResponse || Number(controller.isWebViewDidFinishLoad) !== 1 ||
+        (typeof subscriptionUtils !== "undefined" && [false, 0, "0"].includes(subscriptionUtils.addonConnected))) return fallback();
+      const api = MNNotification;
+      const show = typeof api.warning === "function" ? api.warning : api.simple;
+      if (typeof show !== "function") return fallback();
+      const skipped = stats.noExcerpt + stats.noParent + stats.unsupportedMedia;
+      const detail = `已完成 ${stats.changed}/${stats.total} 张，${skipped ? "跳过 " + skipped + " 张，" : ""}${stats.failed} 张失败，请先核对原卡`;
+      NSTimer.scheduledTimerWithTimeInterval(2, false, fallback);
+      Promise.resolve(show.call(api, "转为非摘录版", detail, "MN Comment Manager")).then(receipt => {
+        if (!receipt || receipt.success !== true || !receipt.id) return fallback();
+        if (settled) {
+          if (typeof api.removeNotification === "function") return api.removeNotification(receipt.id);
+          return;
+        }
+        settled = true;
+      }).catch(fallback);
+    } catch (_) {
+      fallback();
+    }
+  }
+
   function convertNotesToNoExcerptForNotes(notes, options) {
     const targetNotes = normalizeNoteArray(notes, options);
     const originalOrderBySourceId = {};
@@ -2742,9 +2776,7 @@ var __MN_COMMENT_MUTATIONS__ = (function () {
     );
     refreshNotebooksAfterCommentMutation(changedNotes);
 
-    if (stats.failed > 0) {
-      MNUtil.showHUD(`转为非摘录版失败 ${stats.failed} 张，已完成 ${stats.changed}/${stats.total} 张`);
-    }
+    if (stats.failed > 0) notifyConversionFailure(stats, options);
     return stats;
   }
 

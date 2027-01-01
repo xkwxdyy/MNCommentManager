@@ -1061,3 +1061,68 @@ for (const removeOriginal of [false, true]) {
   assert.strictEqual(note.comments[0].text, 'source');
 }
 console.log('recursive clone cleanup, original descendants preserved and descendant alias refusal passed');
+
+(async () => {
+  assert.match(batchActionsSource, /convertNotesToNoExcerptForNotes\(context.notes, \{ notifyBatchFailure: true \}\)/);
+  const convert = context.__MN_COMMENT_MUTATIONS__.convertNotesToNoExcerptForNotes;
+  const batch = { notifyBatchFailure: true };
+  const calls = [], removed = [];
+  const ready = { webviewResponse: true, isWebViewDidFinishLoad: 1 };
+  context.notificationUtils = { config: {}, notifyController: ready };
+  context.subscriptionUtils = { addonConnected: true };
+  let timeout;
+  context.NSTimer = { scheduledTimerWithTimeInterval(seconds, repeat, callback) {
+    assert.strictEqual(seconds, 2);
+    assert.strictEqual(repeat, false);
+    timeout = callback;
+  } };
+  const show = (...args) => { calls.push(args); return { success: true, id: "card" }; };
+  const flush = () => new Promise(resolve => setImmediate(resolve));
+  const source = suffix => createActionSource(suffix, { excerptText: "excerpt" });
+  const failures = [failingSource, { ...failingSource, noteId: ids.audio + "-failed" }];
+  hudMessages.length = 0;
+  context.MNNotification = { warning: show, simple: () => { throw Error("unexpected simple"); } };
+  const partial = convert([source(801), failingSource, noExcerpt], batch);
+  assert.deepStrictEqual([partial.changed, partial.total, partial.failed, partial.noExcerpt, partial.errors.length], [1, 3, 1, 1, 1]);
+  await flush();
+  timeout();
+  assert.deepStrictEqual(calls, [["转为非摘录版", "已完成 1/3 张，跳过 1 张，1 张失败，请先核对原卡", "MN Comment Manager"]]);
+  context.MNNotification = { simple: show };
+  assert.strictEqual(convert(failures, batch).failed, 2);
+  await flush();
+  timeout();
+  assert.deepStrictEqual(calls[1], ["转为非摘录版", "已完成 0/2 张，2 张失败，请先核对原卡", "MN Comment Manager"]);
+  assert.strictEqual(convert([source(802), source(803)], batch).changed, 2);
+  assert.deepStrictEqual(hudMessages, []);
+
+  async function expectHUD(options = batch) {
+    timeout = null;
+    assert.strictEqual(convert(failures, options).failed, 2);
+    await flush();
+    if (timeout) timeout();
+    assert.deepStrictEqual(hudMessages.splice(0), ["转为非摘录版失败 2 张，已完成 0/2 张"]);
+  }
+  await expectHUD({}); // workflow or panel
+  context.subscriptionUtils.addonConnected = "0";
+  await expectHUD();
+  context.subscriptionUtils.addonConnected = true;
+  context.notificationUtils.notifyController = { ...ready, isWebViewDidFinishLoad: 0 };
+  await expectHUD();
+  context.notificationUtils.notifyController = ready;
+  assert.strictEqual(calls.length, 2);
+  for (const api of [undefined, {}, { warning() { throw Error("failed"); } },
+    { warning: () => Promise.reject(Error("failed")) }, { warning: () => ({ success: false }) },
+    { warning: () => ({ success: true }) }]) {
+    context.MNNotification = api;
+    await expectHUD();
+  }
+  let resolveLate;
+  context.MNNotification = { warning: () => new Promise(resolve => { resolveLate = resolve; }),
+    removeNotification: id => removed.push(id) };
+  await expectHUD();
+  resolveLate({ success: true, id: "late" });
+  await flush();
+  assert.deepStrictEqual(removed, ["late"]);
+  assert.deepStrictEqual(hudMessages, []);
+  console.log("native batch conversion notification and fallback tests passed");
+})().catch(error => { console.error(error); process.exitCode = 1; });

@@ -255,6 +255,34 @@ assert.strictEqual(batch.changed, 2);
 assert.strictEqual(writes.at(-1).revision, "reference-3", "shared-owner changes must be included in the fresh reference projection revision");
 assert.strictEqual(undoGroups, 0);
 
+
+{
+  const mixed = makeNote("mixed", ["TextNote", "HtmlNote", "TextNote"]);
+  mixed.comments[0].collapsed = true;
+  const empty = makeNote("empty", ["HtmlNote"]);
+  const folded = makeNote("folded", ["HtmlNote", "TextNote"]);
+  folded.comments[1].collapsed = true;
+  folded.bump();
+  const selector = { types: ["text"] };
+  const start = writes.length;
+  const result = editor.setSelectedCollapsed([mixed, empty, folded], selector, true);
+  assert.deepStrictEqual(Array.from(result.perNote, row => [row.status, row.matched]),
+    [["changed", 2], ["skipped", 0], ["skipped", 1]]);
+  assert.deepStrictEqual(writes.slice(start).map(w => [w.noteId, Array.from(w.targets, t => t.index), w.revision]),
+    [["mixed", [1, 3], "mixed-2"], ["folded", [2], "folded-3"]]);
+  assert.deepStrictEqual(mixed.comments.map(row => row.collapsed), [true, false, true]);
+  mixed.setMode("race");
+  folded.setMode("unpersisted");
+  const good = makeNote("good", ["TextNote"]);
+  good.comments[0].collapsed = true;
+  const retry = editor.setSelectedCollapsed([mixed, folded, good], selector, false);
+  assert.deepStrictEqual(Array.from(retry.errors, error => error.code), ["COMMENT_CHANGED", "COMMENT_NOT_PERSISTED"]);
+  assert.strictEqual(retry.changed, 1);
+  assert.strictEqual(writes.length, start + 5);
+  assert.strictEqual(writes[start + 2].revision, "mixed-3");
+  assert.strictEqual(good.comments[0].collapsed, false);
+}
+
 (async () => {
   const runner = context.__MN_COMMENT_WORKFLOW_RUNNER__;
   const registry = context.__MN_COMMENT_WORKFLOW_REGISTRY__;
