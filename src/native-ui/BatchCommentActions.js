@@ -933,7 +933,7 @@ var __MN_BATCH_COMMENT_ACTIONS__ = (function () {
     if (!confirmation.confirmed) {
       return false;
     }
-    const result = __MN_COMMENT_MUTATIONS__.convertNotesToNoExcerptForNotes(context.notes);
+    const result = __MN_COMMENT_MUTATIONS__.convertNotesToNoExcerptForNotes(context.notes, { notifyBatchFailure: true });
     hideButton(addon, "action.done");
     return result;
   }
